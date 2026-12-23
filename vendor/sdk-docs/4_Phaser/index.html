@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Kroma2D + Phaser 3</title>
+<body style="margin:0;background:#18181a">
+<script src="phaser.min.js"></script>
+<script type="module">
+  import { preloadKroma, createKroma } from './kroma-phaser.js';
+  new Phaser.Game({
+    width: 480, height: 270, zoom: 2, pixelArt: true, backgroundColor: '#222225',
+    scene: {
+      preload() { preloadKroma(this, 'hero', 'hero.png', 'hero.json'); },
+      create() { const [first] = createKroma(this, 'hero'); this.add.sprite(240, 135, 'hero', 0).setScale(4).play(first); },
+    },
+  });
+</script>

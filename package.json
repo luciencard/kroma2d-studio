@@ -1,0 +1,59 @@
+{
+  "name": "kroma2d-studio",
+  "productName": "Kroma2D Studio",
+  "version": "6.0.0",
+  "private": true,
+  "description": "Studio 2D complet et hors ligne : dessin, animation, squelettes, 3D vers 2D, effets, musique et vidéo.",
+  "homepage": "https://kroma2d.web.app",
+  "author": "Kroma2D Studio <noreply@kroma2d.web.app>",
+  "license": "MIT",
+  "main": "electron/main.cjs",
+  "type": "module",
+  "scripts": {
+    "start": "electron .",
+    "prepare:content": "node ci/prepare.mjs",
+    "dist": "electron-builder --publish never"
+  },
+  "dependencies": { "onnxruntime-node": "1.31.1" },
+  "devDependencies": { "electron": "33.2.1", "electron-builder": "26.18.0" },
+  "build": {
+    "appId": "com.kroma2d.studio",
+    "productName": "Kroma2D Studio",
+    "copyright": "Copyright (c) 2026 Kroma2D Studio (MIT License)",
+    "directories": { "output": "release", "buildResources": "build" },
+    "files": ["dist/**/*", "electron/**/*", "LICENSE-MIT.txt", "package.json"],
+    "asarUnpack": ["electron/mcp-stdio-bridge.cjs", "electron/cli-batch.cjs", "electron/collab-server.cjs", "node_modules/onnxruntime-node/**", "electron/ai-*.cjs"],
+    "extraResources": [
+      { "from": "vendor/audio-vault", "to": "audio-vault" },
+      { "from": "vendor/studio-vault", "to": "studio-vault" },
+      { "from": "vendor/bin", "to": "bin" },
+      { "from": "vendor/sdk-docs", "to": "sdk-docs" },
+      { "from": "vendor", "to": "licenses", "filter": ["manifest-*.json"] },
+      { "from": "build/icon.png", "to": "icon.png" }
+    ],
+    "compression": "normal",
+    "npmRebuild": false,
+    "afterPack": "ci/after-pack.cjs",
+    "win": { "executableName": "Kroma2D-Studio", "icon": "build/icon.ico", "target": [{ "target": "nsis", "arch": ["x64"] }] },
+    "nsis": {
+      "artifactName": "Kroma2D-Studio-Setup.${ext}",
+      "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "Kroma2D Studio",
+      "installerLanguages": ["fr_FR", "en_US"], "differentialPackage": false
+    },
+    "mac": {
+      "category": "public.app-category.graphics-design", "icon": "build/icon.png", "identity": null,
+      "minimumSystemVersion": "14.0",
+      "artifactName": "Kroma2D-Studio-mac-${arch}.${ext}",
+      "extendInfo": {
+        "NSCameraUsageDescription": "La capture de mouvement utilise votre caméra. Les images restent sur ce Mac.",
+        "NSMicrophoneUsageDescription": "L'enregistrement de voix utilise votre micro. Le son reste sur ce Mac.",
+        "NSLocalNetworkUsageDescription": "La collaboration en réseau local relie les ordinateurs de votre équipe."
+      }
+    },
+    "dmg": { "title": "Kroma2D Studio" },
+    "linux": { "category": "Graphics", "icon": "build/icon.png", "executableName": "kroma2d-studio", "maintainer": "Kroma2D Studio <noreply@kroma2d.web.app>", "synopsis": "Studio 2D complet et hors ligne" },
+    "appImage": { "artifactName": "Kroma2D-Studio-linux-x86_64.AppImage" },
+    "deb": { "artifactName": "Kroma2D-Studio-linux-amd64.deb", "compression": "gz" }
+  }
+}

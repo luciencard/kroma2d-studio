@@ -1,0 +1,114 @@
+[
+ {
+  "file": "ai-models/birefnet-lite-fp16.onnx",
+  "bytes": 114538221,
+  "sha256": "d39b897ceb16ae654c1731f3dba0cf9b368d9cae74b5a57459b455cc8bfec402",
+  "source": "https://huggingface.co/onnx-community/BiRefNet_lite-ONNX/resolve/de15b22ba131738a16dff04aab8bdf8dc32e3ac1/onnx/model_fp16.onnx",
+  "license": "MIT",
+  "author": "ZhengPeng7 / BiRefNet"
+ },
+ {
+  "file": "ai-models/birefnet-lite.onnx",
+  "bytes": 224005088,
+  "sha256": "5600024376f572a557870a5eb0afb1e5961636bef4e1e22132025467d0f03333",
+  "source": "https://huggingface.co/onnx-community/BiRefNet_lite-ONNX/resolve/de15b22ba131738a16dff04aab8bdf8dc32e3ac1/onnx/model.onnx",
+  "license": "MIT",
+  "author": "ZhengPeng7 / BiRefNet"
+ },
+ {
+  "file": "ai-models/blazepose-detector.onnx",
+  "bytes": 15058101,
+  "sha256": "72081da8481170bc6d8fafa716455ee210b61a8cefed84c67fcbbf889a4c38cf",
+  "source": "https://huggingface.co/michele-xilo/blazepose-onnx/resolve/6815f34b37c88b353f94384596d2545a4db2b4df/blazepose_detector.onnx",
+  "license": "Apache-2.0",
+  "author": "Google / MediaPipe BlazePose"
+ },
+ {
+  "file": "ai-models/blazepose-heavy.onnx",
+  "bytes": 55181539,
+  "sha256": "717c32b11d95e214612e2ff0edf825c38a8dd24c9b7c99f34f52f89431c68453",
+  "source": "https://huggingface.co/michele-xilo/blazepose-onnx/resolve/6815f34b37c88b353f94384596d2545a4db2b4df/blazepose_pose_estimator_heavy.onnx",
+  "license": "Apache-2.0",
+  "author": "Google / MediaPipe BlazePose"
+ },
+ {
+  "file": "ai-models/depth-anything-v2-small.onnx",
+  "bytes": 99060839,
+  "sha256": "afb6a5c28f3b6bf1618c6e43f02073ef9dfdc70e937502d51603e57b0a1df10c",
+  "source": "https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/4472b7362082ad9968fee890ca0f1e5aca36b93d/onnx/model.onnx",
+  "license": "Apache-2.0",
+  "author": "Depth-Anything V2 (Small)"
+ },
+ {
+  "file": "ai-models/face-blendshapes.onnx",
+  "bytes": 1883829,
+  "sha256": "3f2e7be8748d33766f8078f7165ab1da72aad0c90956ad56b0046eca96134715",
+  "source": "https://huggingface.co/t9749/mediapipe-face-landmarker-onnx/resolve/5c3cc92b90fee044d05504404ed52983b3fd8eab/face_blendshapes.onnx",
+  "license": "Apache-2.0",
+  "author": "Google / MediaPipe Face Landmarker"
+ },
+ {
+  "file": "ai-models/face-detector.onnx",
+  "bytes": 418475,
+  "sha256": "c0a93c2f5bbe0fafeb24c0ae3443f9f941f0e3e9019e0ac69453a2e638cb3242",
+  "source": "https://huggingface.co/t9749/mediapipe-face-landmarker-onnx/resolve/5c3cc92b90fee044d05504404ed52983b3fd8eab/face_detector.onnx",
+  "license": "Apache-2.0",
+  "author": "Google / MediaPipe Face Landmarker"
+ },
+ {
+  "file": "ai-models/face-landmarks.onnx",
+  "bytes": 4921016,
+  "sha256": "3cdfb2d9d9b3cfea1420e399e4a580b020083f91440ca68d3682bd0f2626a2e3",
+  "source": "https://huggingface.co/t9749/mediapipe-face-landmarker-onnx/resolve/5c3cc92b90fee044d05504404ed52983b3fd8eab/face_landmarks_detector.onnx",
+  "license": "Apache-2.0",
+  "author": "Google / MediaPipe Face Landmarker"
+ },
+ {
+  "file": "ai-models/isnet-anime.onnx",
+  "bytes": 176069933,
+  "sha256": "f15622d853e8260172812b657053460e20806f04b9e05147d49af7bed31a6e99",
+  "source": "https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-anime.onnx",
+  "license": "Apache-2.0",
+  "author": "SkyTNT / anime-segmentation"
+ },
+ {
+  "file": "ai-models/isnet-general-use.onnx",
+  "bytes": 178648008,
+  "sha256": "60920e99c45464f2ba57bee2ad08c919a52bbf852739e96947fbb4358c0d964a",
+  "source": "https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx",
+  "license": "Apache-2.0",
+  "author": "Xuebin Qin / DIS"
+ },
+ {
+  "file": "ai-models/movenet-thunder.onnx",
+  "bytes": 25067197,
+  "sha256": "3dca9f6e5f8a64dc9935a5be06fd8bf81bf01e696c9c05c6f2a650e0a401b763",
+  "source": "https://huggingface.co/Xenova/movenet-singlepose-thunder/resolve/38296077a99667cdad67af5096ce7eeb9b327453/onnx/model.onnx",
+  "license": "Apache-2.0",
+  "author": "Google / MoveNet"
+ },
+ {
+  "file": "ai-models/realesrgan-x2.onnx",
+  "bytes": 67073434,
+  "sha256": "7115ba92e8a1bfa63d68558ef006ef3d91273a068d321b1439f8bb1c9179002c",
+  "source": "https://huggingface.co/SceneWorks/real-esrgan-onnx/resolve/09f741bac80a246b407da3ee902bf5f3291b602f/real_esrgan_x2.onnx",
+  "license": "BSD-3-Clause",
+  "author": "Xintao Wang / Real-ESRGAN"
+ },
+ {
+  "file": "ai-models/realesrgan-x4.onnx",
+  "bytes": 67051616,
+  "sha256": "5c586662929cbc686c1a5c38d9c060dbdb4ea5863a1f7672b8c0761e6b89c033",
+  "source": "https://huggingface.co/SceneWorks/real-esrgan-onnx/resolve/09f741bac80a246b407da3ee902bf5f3291b602f/real_esrgan_x4.onnx",
+  "license": "BSD-3-Clause",
+  "author": "Xintao Wang / Real-ESRGAN"
+ },
+ {
+  "file": "ai-models/rife-4.25-lite.onnx",
+  "bytes": 22677513,
+  "sha256": "702802d0862ab78f2d72133c6bc3768e7e89b81756f7cd51d1055a2fe3d06577",
+  "source": "https://huggingface.co/t9749/rife-4.25-lite-onnx/resolve/8d1488a82e19fd2f2ca5b3ee1d1bfacd6787b9df/rife_v425lite.onnx",
+  "license": "MIT",
+  "author": "hzwer / Practical-RIFE"
+ }
+]

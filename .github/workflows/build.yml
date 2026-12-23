@@ -1,0 +1,49 @@
+# Construit les installateurs Windows, macOS et Linux, les lance pour de vrai, puis les attache à la release.
+# Pour publier : créer la release (brouillon) du tag, puis lancer ce workflow avec ce tag.
+name: Installateurs
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { description: Release à compléter, required: true, default: v6.0.0 }
+permissions: { contents: write }
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, args: --win --x64, exe: release/win-unpacked/Kroma2D-Studio.exe }
+          - { os: macos-latest, args: --mac dmg --arm64, exe: release/mac-arm64/Kroma2D Studio.app/Contents/MacOS/Kroma2D Studio }
+          - { os: ubuntu-latest, args: --linux AppImage deb --x64, exe: release/linux-unpacked/kroma2d-studio }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    defaults: { run: { shell: bash } }
+    env: { GH_TOKEN: '${{ github.token }}', ONNXRUNTIME_NODE_INSTALL: skip, CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: node ci/prepare.mjs
+      - if: runner.os == 'macOS'
+        run: sudo mdutil -a -i off || true
+      - run: npx electron-builder ${{ matrix.args }} --publish never
+      - name: Vérifier la signature locale (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          codesign --verify --deep --strict --verbose=2 "release/mac-arm64/Kroma2D Studio.app"
+          otool -l node_modules/onnxruntime-node/bin/napi-v6/darwin/arm64/libonnxruntime.1.dylib | grep -A3 LC_BUILD_VERSION
+      - name: Lancer l'application et tester ses outils
+        run: |
+          UD="$RUNNER_TEMP/kroma-test"; mkdir -p "$UD/ai-models"
+          for m in $(node -p "require('./vendor/manifest-ai.json').map(m=>m.file.split('/').pop()).join(' ')"); do echo "https://github.com/${{ github.repository }}/releases/download/contenu-v6/$m"; done > urls.txt
+          (cd "$UD/ai-models" && xargs -P 4 -n 1 curl -fsSLO --retry 4 < "$GITHUB_WORKSPACE/urls.txt")
+          X=(); [ "$RUNNER_OS" = Linux ] && { sudo apt-get install -y -qq xvfb > /dev/null; X=(xvfb-run -a -s "-screen 0 1600x1000x24"); FLAGS="--no-sandbox"; }
+          "${X[@]}" "./${{ matrix.exe }}" $FLAGS --user-data-dir="$(node -p 'process.argv[1]' "$UD")" --enable-unsafe-swiftshader > app.log 2>&1 &
+          APP=$!
+          for i in $(seq 60); do curl -fs http://127.0.0.1:43210/health && break; sleep 2; done; sleep 8
+          node ci/test-mcp-v3.mjs "$(node -p 'process.argv[1].split("\\").join("/")' "$RUNNER_TEMP")/sorties"; R=$?
+          kill $APP || true; [ $R = 0 ] || { tail -40 app.log; exit $R; }
+      - name: Attacher à la release
+        run: |
+          cd release; ls -la; gh release upload "${{ inputs.tag }}" $(ls *.exe *.dmg *.AppImage *.deb 2>/dev/null) --clobber -R ${{ github.repository }}
