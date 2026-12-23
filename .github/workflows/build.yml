@@ -5,16 +5,14 @@ on:
   workflow_dispatch:
     inputs:
       tag: { description: Release à compléter, required: true, default: v6.0.0 }
+      matrice: { description: Machines et options (JSON), required: true, default: '[{"os":"windows-latest","args":"--win --x64","exe":"release/win-unpacked/Kroma2D-Studio.exe"},{"os":"macos-15","args":"--mac dmg --arm64","exe":"release/mac-arm64/Kroma2D Studio.app/Contents/MacOS/Kroma2D Studio"},{"os":"ubuntu-latest","args":"--linux AppImage deb --x64","exe":"release/linux-unpacked/kroma2d-studio"}]' }
 permissions: { contents: write }
 jobs:
   build:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: windows-latest, args: --win --x64, exe: release/win-unpacked/Kroma2D-Studio.exe }
-          - { os: macos-latest, args: --mac dmg --arm64, exe: release/mac-arm64/Kroma2D Studio.app/Contents/MacOS/Kroma2D Studio }
-          - { os: ubuntu-latest, args: --linux AppImage deb --x64, exe: release/linux-unpacked/kroma2d-studio }
+        include: ${{ fromJSON(inputs.matrice) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     defaults: { run: { shell: bash } }

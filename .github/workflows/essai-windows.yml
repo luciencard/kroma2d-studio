@@ -1,0 +1,42 @@
+# Installe le vrai .exe de la release sur une machine Windows neuve, lance l'application installée, teste ses outils, puis la désinstalle.
+name: Essai de l'installateur Windows
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { description: Release à essayer, required: true, default: v6.0.0 }
+permissions: { contents: write }
+jobs:
+  essai:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults: { run: { shell: bash } }
+    env: { GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --ignore-scripts
+      - run: gh release download "${{ inputs.tag }}" -p '*.exe' -D telecharge -R ${{ github.repository }}
+      - name: Installer
+        shell: pwsh
+        run: |
+          Start-Process -Wait -FilePath (Resolve-Path telecharge/Kroma2D-Studio-Setup.exe) -ArgumentList '/S'
+          $e = Get-ChildItem "$env:LOCALAPPDATA\Programs","$env:ProgramFiles" -Recurse -Filter 'Kroma2D-Studio.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $e) { throw 'Application non installée' }
+          "Installée : $($e.FullName)"; "APP=$($e.FullName)" >> $env:GITHUB_ENV
+          Get-ChildItem "$env:USERPROFILE\Desktop","$env:PUBLIC\Desktop","$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter 'Kroma2D*.lnk' -ErrorAction SilentlyContinue | ForEach-Object FullName
+      - name: Lancer l'application installée et tester ses outils
+        run: |
+          UD="$RUNNER_TEMP/kroma-test"; mkdir -p "$UD/ai-models"
+          for m in $(node -p "require('./vendor/manifest-ai.json').map(m=>m.file.split('/').pop()).join(' ')"); do echo "https://github.com/${{ github.repository }}/releases/download/contenu-v6/$m"; done > urls.txt
+          (cd "$UD/ai-models" && xargs -P 4 -n 1 curl -fsSLO --retry 4 < "$GITHUB_WORKSPACE/urls.txt")
+          "$APP" --user-data-dir="$(node -p 'process.argv[1]' "$UD")" --enable-unsafe-swiftshader > app.log 2>&1 &
+          for i in $(seq 60); do curl -fs http://127.0.0.1:43210/health && break; sleep 2; done; sleep 8
+          R=0; node ci/test-mcp-v3.mjs "$(node -p 'process.argv[1].split("\\").join("/")' "$RUNNER_TEMP")/sorties" || R=$?
+          taskkill //F //IM Kroma2D-Studio.exe || true; [ $R = 0 ] || { tail -40 app.log; exit $R; }
+      - name: Désinstaller
+        shell: pwsh
+        run: |
+          $u = Get-ChildItem (Split-Path $env:APP) -Filter 'Uninstall*.exe' | Select-Object -First 1
+          Start-Process -Wait -FilePath $u.FullName -ArgumentList '/S'; Start-Sleep 15
+          if (Test-Path $env:APP) { throw 'Encore présente après désinstallation' } else { 'Désinstallée' }
