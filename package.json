@@ -1,7 +1,7 @@
 {
   "name": "kroma2d-studio",
   "productName": "Kroma2D Studio",
-  "version": "7.0.0",
+  "version": "8.0.0",
   "private": true,
   "description": "Studio 2D complet et hors ligne : dessin, animation, squelettes, 3D vers 2D, effets, musique et vidéo.",
   "homepage": "https://kroma2d.web.app",
@@ -14,7 +14,7 @@
     "prepare:content": "node ci/prepare.mjs",
     "dist": "electron-builder --publish never"
   },
-  "dependencies": { "onnxruntime-node": "1.31.1" },
+  "dependencies": { "onnxruntime-node": "1.31.1", "resedit": "1.7.2" },
   "devDependencies": { "electron": "33.2.1", "electron-builder": "26.18.0" },
   "build": {
     "appId": "com.kroma2d.studio",

@@ -4,7 +4,7 @@ name: Installateurs
 on:
   workflow_dispatch:
     inputs:
-      tag: { description: Release à compléter, required: true, default: v7.0.0 }
+      tag: { description: Release à compléter, required: true, default: v8.0.0 }
       matrice: { description: Machines et options (JSON), required: true, default: '[{"os":"windows-latest","args":"--win --x64","exe":"release/win-unpacked/Kroma2D-Studio.exe"},{"os":"macos-15","args":"--mac dmg --arm64","exe":"release/mac-arm64/Kroma2D Studio.app/Contents/MacOS/Kroma2D Studio"},{"os":"ubuntu-latest","args":"--linux AppImage deb --x64","exe":"release/linux-unpacked/kroma2d-studio"}]' }
 permissions: { contents: write }
 jobs:
@@ -35,13 +35,15 @@ jobs:
         run: |
           UD="$RUNNER_TEMP/kroma-test"; mkdir -p "$UD/ai-models"
           for m in $(node -p "require('./vendor/manifest-ai.json').map(m=>m.file.split('/').pop()).join(' ')"); do echo "https://github.com/${{ github.repository }}/releases/download/contenu-v6/$m"; done > urls.txt
-          (cd "$UD/ai-models" && xargs -P 4 -n 1 curl -fsSLO --retry 4 < "$GITHUB_WORKSPACE/urls.txt")
+          (cd "$UD/ai-models" && xargs -P 4 -n 1 curl -fsSLO --retry 4 < "$GITHUB_WORKSPACE/urls.txt"; mkdir -p tts; mv [a-z][a-z]_[A-Z][A-Z]-* tts/)
+          [ "$RUNNER_OS" = Linux ] && { (cd "$UD" && zip -q -0 -r "$RUNNER_TEMP/Kroma2D-pack-voix.zip" ai-models/tts); gh release upload contenu-v6 "$RUNNER_TEMP/Kroma2D-pack-voix.zip" --clobber -R ${{ github.repository }}; }
           X=(); [ "$RUNNER_OS" = Linux ] && { sudo apt-get install -y -qq xvfb > /dev/null; X=(xvfb-run -a -s "-screen 0 1600x1000x24"); FLAGS="--no-sandbox"; }
           "${X[@]}" "./${{ matrix.exe }}" $FLAGS --user-data-dir="$(node -p 'process.argv[1]' "$UD")" --enable-unsafe-swiftshader > app.log 2>&1 &
           APP=$!
           for i in $(seq 60); do curl -fs http://127.0.0.1:43210/health && break; sleep 2; done; sleep 8
           node ci/test-mcp-v3.mjs "$(node -p 'process.argv[1].split("\\").join("/")' "$RUNNER_TEMP")/sorties"; R=$?
           [ $R = 0 ] && { node ci/test-mcp-v4.mjs "$(node -p 'process.argv[1].split("\\").join("/")' "$RUNNER_TEMP")/sorties4" "$PWD/vendor/bin/ffmpeg$([ "$RUNNER_OS" = Windows ] && echo .exe)"; R=$?; }
+          [ $R = 0 ] && { node ci/test-mcp-v5.mjs "$(node -p 'process.argv[1].split("\\").join("/")' "$RUNNER_TEMP")/sorties5"; R=$?; }
           kill $APP || true; [ $R = 0 ] || { tail -40 app.log; exit $R; }
       - name: Attacher à la release
         run: |

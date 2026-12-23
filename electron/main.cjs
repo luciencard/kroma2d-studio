@@ -83,6 +83,8 @@ function findFfmpeg() {
 const FFMPEG_PATH = findFfmpeg();
 registerV6({ getWindow: () => mainWindow, ffmpegPath: FFMPEG_PATH });
 require('./studio-apex.cjs').registerApex({ getWindow: () => mainWindow });
+require('./studio-omega.cjs').registerOmega({ getWindow: () => mainWindow, ffmpegPath: FFMPEG_PATH });
+require('./render-queue.cjs').registerRenderQueue({ getWindow: () => mainWindow, finishVideo: (...a) => finishVideo(...a) });
 
 // Headless CLI Batch Mode detection
 const hasCliFlag = process.argv.some((a) => a === '--batch' || a === '--help');
@@ -97,7 +99,7 @@ function createWindow() {
     backgroundColor: '#18181a',
     autoHideMenuBar: true,
     show: false,
-    title: 'Kroma2D Studio — Apex Edition',
+    title: 'Kroma2D Studio — OMEGA Edition',
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -475,9 +477,10 @@ ipcMain.handle('video:pushFrame', async (_event, payload) => {
   return { ok: true };
 });
 
-function runFfmpeg(args) {
+function runFfmpeg(args, onProc) {
   return new Promise((resolve, reject) => {
     const proc = spawn(FFMPEG_PATH, args, { windowsHide: true });
+    if (onProc && proc.pid) onProc(proc.pid);
     let stderr = '';
     proc.stderr.on('data', (chunk) => { stderr += chunk.toString(); });
     proc.on('error', (err) => reject(err));
@@ -488,83 +491,88 @@ function runFfmpeg(args) {
   });
 }
 
+/** Assemble des images numérotées (et le son) en un fichier. Partagé par les exports directs et la file de rendu. */
+async function finishVideo(session, targetPath, audioTracks = [], onProc) {
+  const inputPattern = path.join(session.dir, 'frame_%06d.png');
+  fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+  const crfMap = { low: '28', medium: '22', high: '17', lossless: '12' };
+  const crf = crfMap[session.quality] || '18';
+
+  // Prepare audio input files if any non-muted tracks are provided
+  const validAudio = [];
+  if (['mp4', 'webm', 'mov'].includes(session.format) && Array.isArray(audioTracks)) {
+    audioTracks.forEach((tr, idx) => {
+      if (tr.muted) return;
+      let audioPath = tr.filePath;
+      if ((!audioPath || !fs.existsSync(audioPath)) && tr.base64) {
+        audioPath = path.join(session.dir, `audio_${idx}${tr.ext || '.wav'}`);
+        fs.writeFileSync(audioPath, Buffer.from(tr.base64, 'base64'));
+      }
+      if (audioPath && fs.existsSync(audioPath)) {
+        validAudio.push({ ...tr, resolvedPath: audioPath });
+      }
+    });
+  }
+
+  let args;
+  if (['mp4', 'webm', 'mov'].includes(session.format)) {
+    const inputs = ['-y', '-framerate', String(session.fps), '-start_number', '1', '-i', inputPattern];
+    validAudio.forEach((a) => inputs.push('-i', a.resolvedPath));
+
+    const videoArgs = encoderArgs(session, crf);
+
+    if (validAudio.length > 0) {
+      const filterParts = [];
+      const labels = [];
+      validAudio.forEach((a, i) => {
+        const inpIdx = i + 1;
+        const chain = [];
+        const tStart = Math.max(0, Number(a.trimStartSec || 0));
+        const tEnd = Number(a.trimEndSec || 0);
+        if (tStart > 0 || tEnd > tStart) {
+          chain.push(tEnd > tStart ? `atrim=start=${tStart}:end=${tEnd}` : `atrim=start=${tStart}`);
+          chain.push('asetpts=PTS-STARTPTS');
+        }
+        const vol = Math.max(0, Math.min(2, Number(a.volume ?? 1)));
+        chain.push(`volume=${vol.toFixed(2)}`);
+        if (a.fadeInSec > 0) chain.push(`afade=t=in:st=0:d=${Number(a.fadeInSec).toFixed(2)}`);
+        if (a.fadeOutSec > 0 && tEnd > tStart) {
+          const st = Math.max(0, (tEnd - tStart) - Number(a.fadeOutSec));
+          chain.push(`afade=t=out:st=${st.toFixed(2)}:d=${Number(a.fadeOutSec).toFixed(2)}`);
+        }
+        const delayMs = Math.max(0, Math.round(Number(a.startSec || 0) * 1000));
+        if (delayMs > 0) chain.push(`adelay=${delayMs}|${delayMs}`);
+        const lbl = `a${i}`;
+        filterParts.push(`[${inpIdx}:a]${chain.join(',')}[${lbl}]`);
+        labels.push(`[${lbl}]`);
+      });
+      const mixFilter = validAudio.length === 1
+        ? `${filterParts[0].replace('[a0]', '[aout]')}`
+        : `${filterParts.join(';')};${labels.join('')}amix=inputs=${validAudio.length}:duration=longest:normalize=0[aout]`;
+
+      const audioCodec = session.format === 'webm' ? ['-c:a', 'libopus', '-b:a', '160k'] : session.format === 'mov' ? ['-c:a', 'pcm_s24le'] : ['-c:a', 'aac', '-b:a', '192k'];
+      args = [...inputs, '-filter_complex', mixFilter, '-map', '0:v', '-map', '[aout]', ...videoArgs, ...audioCodec, '-shortest', targetPath];
+    } else {
+      args = [...inputs, ...videoArgs, targetPath];
+    }
+  } else if (session.format === 'webp') {
+    args = ['-y', '-framerate', String(session.fps), '-start_number', '1', '-i', inputPattern, '-vcodec', 'libwebp', '-lossless', session.quality === 'lossless' ? '1' : '0', '-q:v', session.quality === 'low' ? '70' : '92', '-loop', '0', targetPath];
+  } else {
+    const palettePath = path.join(session.dir, 'palette.png');
+    await runFfmpeg(['-y', '-framerate', String(session.fps), '-start_number', '1', '-i', inputPattern, '-vf', 'palettegen=stats_mode=diff:reserve_transparent=1', palettePath], onProc);
+    args = ['-y', '-framerate', String(session.fps), '-start_number', '1', '-i', inputPattern, '-i', palettePath, '-lavfi', 'paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle', targetPath];
+  }
+  await runFfmpeg(args, onProc);
+}
+
 ipcMain.handle('video:finish', async (_event, payload) => {
   const { sessionId, outputPath, audioTracks = [] } = payload;
   const session = videoSessions.get(sessionId);
   if (!session) return { ok: false, error: 'Session vidéo introuvable.' };
   const targetPath = outputPath || session.outputPath;
-  const inputPattern = path.join(session.dir, 'frame_%06d.png');
 
   try {
-    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
-    const crfMap = { low: '28', medium: '22', high: '17', lossless: '12' };
-    const crf = crfMap[session.quality] || '18';
-
-    // Prepare audio input files if any non-muted tracks are provided
-    const validAudio = [];
-    if (['mp4', 'webm', 'mov'].includes(session.format) && Array.isArray(audioTracks)) {
-      audioTracks.forEach((tr, idx) => {
-        if (tr.muted) return;
-        let audioPath = tr.filePath;
-        if ((!audioPath || !fs.existsSync(audioPath)) && tr.base64) {
-          audioPath = path.join(session.dir, `audio_${idx}${tr.ext || '.wav'}`);
-          fs.writeFileSync(audioPath, Buffer.from(tr.base64, 'base64'));
-        }
-        if (audioPath && fs.existsSync(audioPath)) {
-          validAudio.push({ ...tr, resolvedPath: audioPath });
-        }
-      });
-    }
-
-    let args;
-    if (['mp4', 'webm', 'mov'].includes(session.format)) {
-      const inputs = ['-y', '-framerate', String(session.fps), '-start_number', '1', '-i', inputPattern];
-      validAudio.forEach((a) => inputs.push('-i', a.resolvedPath));
-
-      const videoArgs = encoderArgs(session, crf);
-
-      if (validAudio.length > 0) {
-        const filterParts = [];
-        const labels = [];
-        validAudio.forEach((a, i) => {
-          const inpIdx = i + 1;
-          const chain = [];
-          const tStart = Math.max(0, Number(a.trimStartSec || 0));
-          const tEnd = Number(a.trimEndSec || 0);
-          if (tStart > 0 || tEnd > tStart) {
-            chain.push(tEnd > tStart ? `atrim=start=${tStart}:end=${tEnd}` : `atrim=start=${tStart}`);
-            chain.push('asetpts=PTS-STARTPTS');
-          }
-          const vol = Math.max(0, Math.min(2, Number(a.volume ?? 1)));
-          chain.push(`volume=${vol.toFixed(2)}`);
-          if (a.fadeInSec > 0) chain.push(`afade=t=in:st=0:d=${Number(a.fadeInSec).toFixed(2)}`);
-          if (a.fadeOutSec > 0 && tEnd > tStart) {
-            const st = Math.max(0, (tEnd - tStart) - Number(a.fadeOutSec));
-            chain.push(`afade=t=out:st=${st.toFixed(2)}:d=${Number(a.fadeOutSec).toFixed(2)}`);
-          }
-          const delayMs = Math.max(0, Math.round(Number(a.startSec || 0) * 1000));
-          if (delayMs > 0) chain.push(`adelay=${delayMs}|${delayMs}`);
-          const lbl = `a${i}`;
-          filterParts.push(`[${inpIdx}:a]${chain.join(',')}[${lbl}]`);
-          labels.push(`[${lbl}]`);
-        });
-        const mixFilter = validAudio.length === 1
-          ? `${filterParts[0].replace('[a0]', '[aout]')}`
-          : `${filterParts.join(';')};${labels.join('')}amix=inputs=${validAudio.length}:duration=longest:normalize=0[aout]`;
-
-        const audioCodec = session.format === 'webm' ? ['-c:a', 'libopus', '-b:a', '160k'] : session.format === 'mov' ? ['-c:a', 'pcm_s24le'] : ['-c:a', 'aac', '-b:a', '192k'];
-        args = [...inputs, '-filter_complex', mixFilter, '-map', '0:v', '-map', '[aout]', ...videoArgs, ...audioCodec, '-shortest', targetPath];
-      } else {
-        args = [...inputs, ...videoArgs, targetPath];
-      }
-    } else if (session.format === 'webp') {
-      args = ['-y', '-framerate', String(session.fps), '-start_number', '1', '-i', inputPattern, '-vcodec', 'libwebp', '-lossless', session.quality === 'lossless' ? '1' : '0', '-q:v', session.quality === 'low' ? '70' : '92', '-loop', '0', targetPath];
-    } else {
-      const palettePath = path.join(session.dir, 'palette.png');
-      await runFfmpeg(['-y', '-framerate', String(session.fps), '-start_number', '1', '-i', inputPattern, '-vf', 'palettegen=stats_mode=diff:reserve_transparent=1', palettePath]);
-      args = ['-y', '-framerate', String(session.fps), '-start_number', '1', '-i', inputPattern, '-i', palettePath, '-lavfi', 'paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle', targetPath];
-    }
-    await runFfmpeg(args);
+    await finishVideo(session, targetPath, audioTracks);
     const stat = fs.statSync(targetPath);
     return { ok: true, outputPath: targetPath, size: stat.size };
   } catch (err) {

@@ -11,7 +11,7 @@ const unzip = (f, to) => { fs.mkdirSync(to, { recursive: true }); if (P === 'win
 const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 
 for (const n of ['kroma2d-audio-vault.zip', 'kroma2d-studio-vault.zip']) unzip(get(BASE + n, n), V);
-const bin = path.join(V, 'bin'); fs.mkdirSync(bin, { recursive: true });
+const bin = path.join(V, 'bin'), MB = path.join(V, 'manifest-bin.json'), VOIX = JSON.parse(fs.readFileSync(MB, 'utf8')).filter((e) => e.file.startsWith('bin/espeak/')); fs.mkdirSync(bin, { recursive: true }); unzip(get(BASE + 'kroma2d-espeak.zip', 'espeak.zip'), V);
 if (P === 'win32') unzip(get(BASE + 'kroma2d-ffmpeg-win-x64.zip', 'ff.zip'), V);
 else {
   let source;
@@ -32,8 +32,10 @@ else {
 const ff = path.join(bin, P === 'win32' ? 'ffmpeg.exe' : 'ffmpeg'), enc = execFileSync(ff, ['-hide_banner', '-encoders']).toString();
 for (const e of ['libx264', 'libx265', 'libsvtav1', 'libvpx-vp9', 'prores_ks', 'libvorbis', 'libmp3lame', 'flac', 'aac']) if (!enc.includes(` ${e} `)) throw new Error(`FFmpeg sans ${e}`);
 
+if (P !== 'win32') fs.writeFileSync(MB, JSON.stringify([...JSON.parse(fs.readFileSync(MB, 'utf8')), ...VOIX], null, 1));
 // Le contenu extrait doit correspondre, fichier par fichier, aux manifestes.
 let n = 0;
+for (const e of VOIX) { const f = path.join(V, e.file); if (!fs.existsSync(f) || sha(f) !== e.sha256) throw new Error(`Prononciation manquante ou différente : ${e.file}`); n++; }
 for (const m of ['audio', 'sounds', 'ir', 'brushes', 'fonts', 'luts', 'models', 'overlays', 'textures', 'tilesets']) for (const e of JSON.parse(fs.readFileSync(path.join(V, `manifest-${m}.json`), 'utf8'))) { const f = path.join(V, e.file); if (!fs.existsSync(f) || fs.statSync(f).size !== e.bytes) throw new Error(`Contenu manquant ou différent : ${e.file}`); n++; }
 console.log(`${n} fichiers de contenu vérifiés`);
 

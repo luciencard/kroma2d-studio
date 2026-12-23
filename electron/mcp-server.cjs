@@ -563,6 +563,7 @@ const MCP_TOOLS = [
   },
   ...require('./mcp-tools-v3.cjs'),
   ...require('./mcp-tools-v4.cjs'),
+  ...require('./mcp-tools-v5.cjs'),
 ];
 
 function createMcpServer({ onToolCall, onLog }) {

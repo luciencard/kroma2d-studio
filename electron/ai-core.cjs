@@ -215,7 +215,26 @@ function createAiCore({ modelsDir, cacheFile = null, preferGpu = true, log = () 
     return resize(m, N, N, w, h, 1);
   }
 
+  /** Voix Piper (VITS) : phonèmes numérotés vers onde sonore. Toujours sur processeur, plus rapide que la carte graphique pour des phrases courtes. */
+  const voices = new Map();
+  async function voice(id) {
+    if (!/^[\w-]+$/.test(id)) throw new Error('Voix inconnue');
+    if (!voices.has(id)) { const file = path.join(modelsDir, 'tts', `${id}.onnx`); if (!fs.existsSync(file)) throw new Error('Cette voix n’est pas installée : ouvrez IA locale pour la récupérer'); if (voices.size > 1) { const [k, v] = voices.entries().next().value; voices.delete(k); await v.s.release(); } voices.set(id, { cfg: JSON.parse(fs.readFileSync(`${file}.json`, 'utf8')), s: await ort.InferenceSession.create(file, { executionProviders: ['cpu'], intraOpNumThreads: 4 }) }); }
+    return voices.get(id);
+  }
+
   const tasks = {
+    /** sentences : [{ ipa, pause }] ; renvoie une onde et l'instant de chaque phrase. */
+    async speak({ voice: id, speaker = 0, sentences, speed = 1, variation = 1 }, progress) {
+      const { cfg, s } = await voice(id), map = cfg.phoneme_id_map, sr = cfg.audio.sample_rate, out = [], marks = []; let total = 0;
+      for (const [k, { ipa, pause }] of sentences.entries()) {
+        if (cancelled) throw new Error('Annulé'); const ids = [map['^'][0], map._[0]]; for (const ch of [...ipa.normalize('NFD')]) { const v = map[ch]; if (v) ids.push(...v, map._[0]); } ids.push(map.$[0]);
+        const feed = { input: new ort.Tensor('int64', BigInt64Array.from(ids, BigInt), [1, ids.length]), input_lengths: new ort.Tensor('int64', BigInt64Array.from([BigInt(ids.length)]), [1]), scales: new ort.Tensor('float32', Float32Array.from([cfg.inference.noise_scale * variation, cfg.inference.length_scale / clamp(speed, 0.3, 3), cfg.inference.noise_w * variation]), [3]) };
+        if (s.inputNames.includes('sid')) feed.sid = new ort.Tensor('int64', BigInt64Array.from([BigInt(clamp(Math.round(speaker), 0, cfg.num_speakers - 1))]), [1]);
+        const r = await s.run(feed), a = Float32Array.from(r[s.outputNames[0]].data), gap = Math.round(sr * pause); marks.push({ start: total / sr, end: (total + a.length) / sr, ipa }); out.push(a, new Float32Array(gap)); total += a.length + gap; progress((k + 1) / sentences.length);
+      }
+      const audio = new Float32Array(total); let o = 0; for (const a of out) { audio.set(a, o); o += a.length; } return { audio, sampleRate: sr, marks };
+    },
     async removeBackground({ image, model = 'birefnet', threshold = 0, prevAlpha = null, prevImage = null, count = 1 }) {
       const { width: w, height: h } = image, m = await matte(image, model, count), alpha = new Uint8ClampedArray(w * h);
       for (let i = 0; i < alpha.length; i++) {
@@ -405,7 +424,7 @@ function createAiCore({ modelsDir, cacheFile = null, preferGpu = true, log = () 
       return p;
     },
     cancel() { cancelled = true; },
-    async dispose() { await chain; for (const id of [...sessions.keys()]) await unload(id); },
+    async dispose() { await chain; for (const v of voices.values()) await v.s.release(); voices.clear(); for (const id of [...sessions.keys()]) await unload(id); },
   };
 }
 

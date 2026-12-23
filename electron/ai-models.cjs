@@ -13,7 +13,7 @@ const resRoot = () => (app.isPackaged ? process.resourcesPath : path.join(__dirn
 
 function manifest() {
   const dir = app.isPackaged ? path.join(process.resourcesPath, 'licenses') : resRoot();
-  return JSON.parse(fs.readFileSync(path.join(dir, 'manifest-ai.json'), 'utf8')).map((m) => ({ name: path.basename(m.file), bytes: m.bytes, sha256: m.sha256 }));
+  return JSON.parse(fs.readFileSync(path.join(dir, 'manifest-ai.json'), 'utf8')).map((m) => ({ name: m.file.replace(/^ai-models\//, ''), bytes: m.bytes, sha256: m.sha256 }));
 }
 const sizeOf = (p) => { try { return fs.statSync(p).size; } catch { return -1; } };
 let list = null;
@@ -27,8 +27,8 @@ function modelsDir() {
   return path.join(app.getPath('userData'), 'ai-models');
 }
 function status() {
-  const dir = modelsDir(), missing = models().filter((m) => !present(dir, m)), sum = (l) => l.reduce((a, b) => a + b.bytes, 0);
-  return { ready: !missing.length, dir, total: models().length, missing: missing.length, totalBytes: sum(models()), missingBytes: sum(missing) };
+  const dir = modelsDir(), missing = models().filter((m) => !present(dir, m)), core = missing.filter((m) => !m.name.startsWith('tts/')), sum = (l) => l.reduce((a, b) => a + b.bytes, 0);
+  return { ready: !core.length, voicesReady: core.length === missing.length, dir, total: models().length, missing: missing.length, totalBytes: sum(models()), missingBytes: sum(missing) };
 }
 async function sha256(file) {
   const h = crypto.createHash('sha256');
@@ -47,10 +47,11 @@ function registerModels({ send, onChanged }) {
 
   async function fetchOne(m, dir, signal, tick) {
     const dest = path.join(dir, m.name), part = `${dest}.part`;
+    await fsp.mkdir(path.dirname(dest), { recursive: true });
     let have = Math.max(0, sizeOf(part));
     if (have > m.bytes) { await fsp.rm(part, { force: true }); have = 0; }
     if (have < m.bytes) {
-      const r = await net.fetch(BASE_URL + m.name, { signal, headers: have ? { Range: `bytes=${have}-` } : {} });
+      const r = await net.fetch(BASE_URL + path.basename(m.name), { signal, headers: have ? { Range: `bytes=${have}-` } : {} });
       if (!r.ok) throw new Error(`Le serveur a répondu ${r.status} pour ${m.name}.`);
       if (have && r.status !== 206) have = 0; // reprise refusée : on repart du début
       tick(have, m.name);
@@ -97,7 +98,7 @@ function registerModels({ send, onChanged }) {
         if (signal.aborted) break;
         const src = path.join(from, m.name), dest = path.join(dir, m.name);
         if ((await sha256(src)) !== m.sha256) throw new Error(`Fichier abîmé : ${m.name}.`);
-        await fsp.copyFile(src, `${dest}.part`); await fsp.rename(`${dest}.part`, dest); tick(m.bytes, m.name);
+        await fsp.mkdir(path.dirname(dest), { recursive: true }); await fsp.copyFile(src, `${dest}.part`); await fsp.rename(`${dest}.part`, dest); tick(m.bytes, m.name);
       }
       onChanged();
       return { ok: true, ...status() };

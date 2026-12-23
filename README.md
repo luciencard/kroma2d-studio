@@ -2,7 +2,7 @@
 
 Studio 2D complet et hors ligne pour Windows, macOS et Linux : dessin pixel et HD, animation, squelettes, 3D vers 2D, effets, musique, storyboard, vidéo et IA locale.
 
-Version 7, « Apex Edition » : espaces de travail, toile 8K, maillage 2.5D, machine à états, scène 2.5D, forge procédurale, suivi vidéo, extensions et serveur MCP de 56 outils.
+Version 8, « OMEGA Edition » : voxels et low-poly, matières destructibles, jeux complets sans code, dialogues parlés hors ligne, mondes générés, météo, interfaces de jeu, aquarelle, versions du projet, file de rendu et serveur MCP de 70 outils.
 
 **Télécharger : https://kroma2d.web.app**
 
@@ -12,7 +12,7 @@ Version 7, « Apex Edition » : espaces de travail, toile 8K, maillage 2.5D, mac
 | macOS 14 ou plus récent, puce Apple | `Kroma2D-Studio-mac-arm64.dmg` |
 | Linux 64 bits | `Kroma2D-Studio-linux-x86_64.AppImage` ou `Kroma2D-Studio-linux-amd64.deb` |
 
-L'application contient ses sons, ses modèles 3D, ses textures et FFmpeg. Les modèles d'IA (1,05 Go) s'installent une seule fois depuis l'application, puis tout fonctionne sans internet. Pour un ordinateur sans connexion, copiez `Kroma2D-pack-IA.zip` (release [contenu-v6](https://github.com/luciencard/kroma2d-studio/releases/tag/contenu-v6)), extrayez-le, puis choisissez « Depuis un dossier… ».
+L'application contient ses sons, ses modèles 3D, ses textures et FFmpeg. Les modèles d'IA et les voix (1,46 Go) s'installent une seule fois depuis l'application, puis tout fonctionne sans internet. Pour un ordinateur sans connexion, copiez `Kroma2D-pack-IA.zip` et `Kroma2D-pack-voix.zip` (release [contenu-v6](https://github.com/luciencard/kroma2d-studio/releases/tag/contenu-v6)), extrayez-les, puis choisissez « Depuis un dossier… ».
 
 ## Contenu de ce dépôt
 
@@ -22,4 +22,4 @@ L'application contient ses sons, ses modèles 3D, ses textures et FFmpeg. Les mo
 
 ## Licences
 
-Kroma2D Studio est sous licence MIT. FFmpeg est fourni sous GPL 3.0, sources sur [ffmpeg.org](https://ffmpeg.org/download.html). Chaque ressource garde sa licence, listée avec son auteur dans `vendor/manifest-*.json` et dans l'application (Coffre, « Crédits et licences »).
+Kroma2D Studio est sous licence MIT. FFmpeg est fourni sous GPL 3.0, sources sur [ffmpeg.org](https://ffmpeg.org/download.html). eSpeak NG, lancé à part pour la prononciation, est fourni sous GPL 3.0, sources sur [GitHub](https://github.com/espeak-ng/espeak-ng). Chaque ressource garde sa licence, listée avec son auteur dans `vendor/manifest-*.json` et dans l'application (Coffre, « Crédits et licences »).
