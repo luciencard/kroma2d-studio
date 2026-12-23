@@ -3,7 +3,7 @@ name: Essai de l'installateur Windows
 on:
   workflow_dispatch:
     inputs:
-      tag: { description: Release à essayer, required: true, default: v6.0.0 }
+      tag: { description: Release à essayer, required: true, default: v7.0.0 }
 permissions: { contents: write }
 jobs:
   essai:
@@ -33,6 +33,7 @@ jobs:
           "$APP" --user-data-dir="$(node -p 'process.argv[1]' "$UD")" --enable-unsafe-swiftshader > app.log 2>&1 &
           for i in $(seq 60); do curl -fs http://127.0.0.1:43210/health && break; sleep 2; done; sleep 8
           R=0; node ci/test-mcp-v3.mjs "$(node -p 'process.argv[1].split("\\").join("/")' "$RUNNER_TEMP")/sorties" || R=$?
+          F="$(dirname "$APP")/resources/bin/ffmpeg.exe"; [ $R = 0 ] && { node ci/test-mcp-v4.mjs "$(node -p 'process.argv[1].split("\\").join("/")' "$RUNNER_TEMP")/sorties4" "$F" || R=$?; }
           taskkill //F //IM Kroma2D-Studio.exe || true; [ $R = 0 ] || { tail -40 app.log; exit $R; }
       - name: Désinstaller
         shell: pwsh

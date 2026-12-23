@@ -312,7 +312,7 @@ function parseArgs(argv) {
 }
 
 function printHelp() {
-  console.log(`Kroma2D Studio v4.0.0 — Mode CLI Headless
+  console.log(`Kroma2D Studio v${require('../package.json').version} — Mode CLI Headless
 Usage:
   Kroma2D-Studio.exe --batch --input="<dossier>" --output="<dossier>" [--ops="removeBg,outline,resize:64x64,trim"] [--format=png|atlas|gif|mp4] [--fps=8]
 

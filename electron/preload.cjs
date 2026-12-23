@@ -1,4 +1,13 @@
 const { contextBridge, ipcRenderer } = require('electron');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+// Cache disque synchrone des tuiles de la toile géante : un dossier par session, vidé à la fermeture.
+const tileRoot = path.join(os.tmpdir(), 'kroma2d-tuiles'), tileDir = path.join(tileRoot, String(process.pid)), tileFile = (k) => path.join(tileDir, String(k).replace(/[^\w-]/g, '_'));
+let tilesReady = false;
+const tileStart = () => { if (tilesReady) return; tilesReady = true; try { for (const d of fs.readdirSync(tileRoot)) { try { process.kill(Number(d), 0); } catch (e) { if (e.code === 'ESRCH') fs.rmSync(path.join(tileRoot, d), { recursive: true, force: true }); } } } catch { /* premier lancement */ } fs.mkdirSync(tileDir, { recursive: true }); };
+window.addEventListener('beforeunload', () => { try { fs.rmSync(tileDir, { recursive: true, force: true }); tilesReady = false; } catch { /* nettoyé au prochain lancement */ } });
 
 contextBridge.exposeInMainWorld('kromaAPI', {
   isElectron: true,
@@ -59,6 +68,22 @@ contextBridge.exposeInMainWorld('kromaAPI', {
   audioDecode: (p) => ipcRenderer.invoke('audio:decode', p),
   videoPickFrames: (p) => ipcRenderer.invoke('video:pickFrames', p),
   videoEncoders: () => ipcRenderer.invoke('video:encoders'),
+
+  // Apex : import universel, cache de tuiles, sortie en direct, diagnostic
+  readImport: (p) => ipcRenderer.invoke('file:readImport', p),
+  openAny: (o) => ipcRenderer.invoke('dialog:openAny', o),
+  tilePut: (k, d) => { tileStart(); fs.writeFileSync(tileFile(k), d); },
+  tileGet: (k) => { try { return new Uint8Array(fs.readFileSync(tileFile(k))); } catch { return undefined; } },
+  tileDelete: (k) => { try { fs.unlinkSync(tileFile(k)); } catch { /* déjà absent */ } },
+  liveStart: (p) => ipcRenderer.invoke('live:start', p),
+  liveStop: () => ipcRenderer.invoke('live:stop'),
+  liveState: () => ipcRenderer.invoke('live:state'),
+  liveFrame: (b) => ipcRenderer.send('live:frame', b),
+  liveParams: (v, osc) => ipcRenderer.send('live:params', v, osc),
+  healthVault: (o) => ipcRenderer.invoke('health:vault', o),
+  healthRepair: (f) => ipcRenderer.invoke('health:repair', f),
+  healthGpu: () => ipcRenderer.invoke('health:gpu'),
+  onHealthProgress: (cb) => { const l = (_e, p) => cb(p); ipcRenderer.on('health:progress', l); return () => ipcRenderer.removeListener('health:progress', l); },
 
   // MCP
   mcpStatus: () => ipcRenderer.invoke('mcp:status'),

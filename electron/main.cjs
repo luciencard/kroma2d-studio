@@ -82,6 +82,7 @@ function findFfmpeg() {
 
 const FFMPEG_PATH = findFfmpeg();
 registerV6({ getWindow: () => mainWindow, ffmpegPath: FFMPEG_PATH });
+require('./studio-apex.cjs').registerApex({ getWindow: () => mainWindow });
 
 // Headless CLI Batch Mode detection
 const hasCliFlag = process.argv.some((a) => a === '--batch' || a === '--help');
@@ -96,14 +97,21 @@ function createWindow() {
     backgroundColor: '#18181a',
     autoHideMenuBar: true,
     show: false,
-    title: 'Kroma2D Studio — Ultimate Workstation',
+    title: 'Kroma2D Studio — Apex Edition',
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
+      backgroundThrottling: false, // un panneau détaché ou une sortie OBS continue quand la fenêtre est masquée
     },
+  });
+  // Seuls les panneaux détachés (page vide de la même origine) ouvrent une fenêtre ; les liens vont au navigateur.
+  mainWindow.webContents.setWindowOpenHandler(({ url, frameName }) => {
+    if (url === 'about:blank' && /^kroma-/.test(frameName)) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, backgroundColor: '#18181a', minWidth: 420, minHeight: 320, parent: undefined, icon: fs.existsSync(iconPath) ? iconPath : undefined, webPreferences: { backgroundThrottling: false } } };
+    if (/^https:\/\//.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
   });
 
   mainWindow.once('ready-to-show', () => {
@@ -114,7 +122,23 @@ function createWindow() {
   if (devUrl) mainWindow.loadURL(devUrl);
   else mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
 
+  // Une toile géante non enregistrée n'est pas dans la sauvegarde automatique : on demande avant de fermer.
+  let mayClose = false, quitting = false;
+  app.on('before-quit', () => { quitting = true; });
+  mainWindow.on('close', (e) => {
+    if (mayClose || !mainWindow) return;
+    e.preventDefault();
+    const win = mainWindow, ask = win.webContents.executeJavaScript('window.__kromaUnsaved ? window.__kromaUnsaved() : ""').catch(() => '');
+    Promise.race([ask, new Promise((r) => setTimeout(() => r(''), 1500))]).then(async (what) => {
+      if (what && (await dialog.showMessageBox(win, { type: 'warning', title: 'Kroma2D Studio', message: String(what), detail: 'Enregistrez-la depuis Toile 8K, ou fermez sans la garder.', buttons: ['Revenir', 'Fermer sans enregistrer'], defaultId: 0, cancelId: 0, noLink: true })).response !== 1) { quitting = false; return; }
+      mayClose = true;
+      if (!win.isDestroyed()) win.close();
+      if (quitting) app.quit(); // Cmd+Q sur Mac : la confirmation avait suspendu la fermeture de l'application
+    });
+  });
+
   mainWindow.on('closed', () => {
+    for (const w of BrowserWindow.getAllWindows()) w.destroy(); // les panneaux détachés vivent avec la fenêtre principale
     mainWindow = null;
   });
 }
@@ -134,7 +158,7 @@ app.whenReady().then(async () => {
     return;
   }
   createWindow();
-  await mcpServer.start(43210);
+  await mcpServer.start(Number(process.env.KROMA_MCP_PORT) || 43210);
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
@@ -674,4 +698,17 @@ ipcMain.on('mcp:tool-result', (_event, payload) => {
   clearTimeout(pending.timer);
   pendingMcpCalls.delete(callId);
   pending.resolve(result);
+});
+
+/** Ouvre n'importe quel document reconnu par les importeurs. */
+/** Lecture d'un fichier nommé par un agent MCP : uniquement les formats que l'application sait importer. */
+ipcMain.handle('file:readImport', async (_event, filePath) => {
+  if (!/\.(ase|aseprite|psd|svg|json|tmj|gif|apng|png|webp|jpe?g|bmp|k2d|p2d|wav|mp3|ogg|flac|m4a|k2dplugin)$/i.test(filePath)) throw new Error('Type de fichier non pris en charge');
+  return { name: path.basename(filePath), data: new Uint8Array(await fs.promises.readFile(filePath)) };
+});
+
+ipcMain.handle('dialog:openAny', async (_event, { title, name, extensions, multiple } = {}) => {
+  const res = await dialog.showOpenDialog(mainWindow, { title: title || 'Importer', properties: multiple ? ['openFile', 'multiSelections'] : ['openFile'], filters: [{ name: name || 'Fichiers', extensions: extensions || ['*'] }] });
+  if (res.canceled) return { canceled: true, files: [] };
+  return { canceled: false, files: res.filePaths.map((p) => ({ name: path.basename(p), path: p, data: new Uint8Array(fs.readFileSync(p)) })) };
 });

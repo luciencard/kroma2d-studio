@@ -562,6 +562,7 @@ const MCP_TOOLS = [
     },
   },
   ...require('./mcp-tools-v3.cjs'),
+  ...require('./mcp-tools-v4.cjs'),
 ];
 
 function createMcpServer({ onToolCall, onLog }) {
@@ -616,7 +617,7 @@ function createMcpServer({ onToolCall, onLog }) {
             protocolVersion: PROTOCOL_VERSION,
             serverInfo: {
               name: 'kroma2d-studio',
-              version: '6.0.0',
+              version: require('../package.json').version,
             },
             capabilities: {
               tools: { listChanged: true },
@@ -685,6 +686,9 @@ function createMcpServer({ onToolCall, onLog }) {
   function tryListen(port) {
     return new Promise((resolve, reject) => {
       const srv = http.createServer(async (req, res) => {
+        // Un site web ouvert dans un navigateur ne doit jamais pouvoir piloter l'application : seules les pages locales passent.
+        const origin = req.headers.origin, host = String(req.headers.host || '').replace(/:\d+$/, '');
+        if ((origin && !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin)) || !['localhost', '127.0.0.1', '[::1]'].includes(host)) { res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Origine refusée'); return; }
         setCors(res);
         if (req.method === 'OPTIONS') {
           res.writeHead(204);
@@ -698,7 +702,7 @@ function createMcpServer({ onToolCall, onLog }) {
           sendJson(res, 200, {
             ok: true,
             name: 'kroma2d-studio',
-            version: '6.0.0',
+            version: require('../package.json').version,
             protocolVersion: PROTOCOL_VERSION,
             port: activePort,
             url: `http://127.0.0.1:${activePort}/mcp`,
