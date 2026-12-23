@@ -74,7 +74,7 @@ function registerModels({ send, onChanged }) {
       return { ok: true, ...status() };
     } catch (e) {
       if (abort?.signal.aborted) return { ok: false, canceled: true, ...status() };
-      const offline = /ERR_(INTERNET|NAME|NETWORK|CONNECTION|ADDRESS)/.test(String(e.message));
+      const offline = /net::ERR_/.test(String(e.message));
       return { ok: false, error: offline ? 'Connexion internet interrompue. Relancez pour reprendre là où ça s’est arrêté.' : String(e.message || e), ...status() };
     } finally { abort = null; }
   });

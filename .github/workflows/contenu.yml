@@ -1,0 +1,39 @@
+# Rassemble les ressources libres depuis leurs sources, les contrôle, puis les publie dans la release « contenu-v6 ».
+name: Contenu
+on: { workflow_dispatch: {} }
+permissions: { contents: write }
+jobs:
+  contenu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env: { GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-save --ignore-scripts jszip@3.10.2
+      - name: FFmpeg
+        run: |
+          mkdir -p .cache vendor/bin
+          curl -fsSL https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.1-latest-linux64-gpl-9.1.tar.xz | tar -xJ -C .cache
+          echo "FFMPEG=$(ls -d $PWD/.cache/ffmpeg-*/bin/ffmpeg)" >> "$GITHUB_ENV"
+          curl -fsSL -o .cache/gyan.zip https://github.com/GyanD/codexffmpeg/releases/download/9.0.2/ffmpeg-9.0.2-full_build.zip
+          unzip -q .cache/gyan.zip -d .cache/gyan; G=$(ls -d .cache/gyan/*)
+          cp "$G"/bin/ffmpeg.exe "$G"/bin/ffprobe.exe vendor/bin/; cp "$G"/LICENSE vendor/bin/FFMPEG-LICENSE.txt; cp "$G"/README.txt vendor/bin/FFMPEG-README.txt
+          node -e "for(const e of require('./vendor/manifest-bin.json')){const b=require('fs').readFileSync('vendor/'+e.file),h=require('crypto').createHash('sha256').update(b).digest('hex');console.log(e.file,h===e.sha256?'identique':'DIFFÉRENT');if(h!==e.sha256&&/exe$/.test(e.file))process.exitCode=1}"
+      - name: Télécharger les ressources
+        run: |
+          mkdir -p .cache/ref; cp vendor/manifest-*.json .cache/ref/
+          node ci/fetch-vault.mjs ai audio textures models > .cache/v.log 2>&1 & A=$!
+          node ci/fetch-sounds.mjs > .cache/s.log 2>&1 & B=$!
+          R=0; wait $A || R=1; wait $B || R=1; grep -E "ECHEC|==" .cache/v.log; tail -3 .cache/s.log; exit $R
+      - run: node ci/build-vault.mjs
+      - run: node ci/check-content.mjs .cache/ref
+      - name: Publier
+        run: |
+          cd vendor; mkdir ../out
+          zip -qr -6 ../out/kroma2d-audio-vault.zip audio-vault manifest-audio.json manifest-sounds.json manifest-ir.json &
+          zip -qr -6 ../out/kroma2d-studio-vault.zip studio-vault manifest-brushes.json manifest-fonts.json manifest-luts.json manifest-models.json manifest-overlays.json manifest-textures.json manifest-tilesets.json &
+          zip -qr -6 ../out/kroma2d-ffmpeg-win-x64.zip bin &
+          zip -qr -1 ../out/Kroma2D-pack-IA.zip ai-models & wait
+          ls -la ../out; gh release upload contenu-v6 ../out/*.zip ai-models/*.onnx --clobber -R ${{ github.repository }}
