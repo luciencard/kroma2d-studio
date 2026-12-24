@@ -7,7 +7,7 @@ const log = (label, ok, t, txt) => { if (!ok) bad++; console.log(`${ok ? 'PASS' 
 const call = async (label, name, args, check) => { const t = Date.now(); try { const r = await raw(name, args); let ok = r.ok; if (ok && check) ok = Boolean(check(r.t, r)); log(label, ok, t, r.t); return r; } catch (e) { log(label, false, t, e.message); return { t: '' }; } };
 const refuse = async (label, name, args, re) => { const t = Date.now(), r = await raw(name, args); log(`refus ${label}`, !r.ok && re.test(r.t), t, r.t); };
 const J = (t) => JSON.parse(t), file = (f, min) => () => fs.existsSync(`${out}/${f}`) && fs.statSync(`${out}/${f}`).size > min, head = (f, n = 4) => fs.readFileSync(`${out}/${f}`).toString('latin1', 0, n), png = (_, r) => r.img && Buffer.from(r.img.data, 'base64').toString('latin1', 1, 4) === 'PNG' && r.img.data.length > 1500;
-const h = await (await fetch(`http://127.0.0.1:${port}/health`)).json(); log('serveur : 70 outils', h.tools === 70, Date.now(), JSON.stringify(h));
+const h = await (await fetch(`http://127.0.0.1:${port}/health`)).json(); log('serveur : 74 outils', h.tools === 74, Date.now(), JSON.stringify(h));
 
 await call('directeur : plan', 'director_queue', { action: 'plan', title: 'Mini-jeu', tasks: ['Sculpter', 'Construire le monde', 'Compiler'] }); await call('directeur : début', 'director_queue', { action: 'start', index: 0 });
 await call('voxel : modèle', 'manage_voxel', { action: 'preset', kind: 'crystal', seed: 4, size: 24 }, (t) => J(t).voxels > 50); await call('voxel : boîte', 'manage_voxel', { action: 'shape', shape: 'box', from: [2, 0, 2], to: [6, 3, 6], color: 2 }, (t) => /changés/.test(t)); await call('voxel : maillage', 'manage_voxel', { action: 'mesh_stats' }, (t) => J(t).quadrilateres * 4 < J(t).facesSansFusion);

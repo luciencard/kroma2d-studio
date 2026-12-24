@@ -84,6 +84,7 @@ const FFMPEG_PATH = findFfmpeg();
 registerV6({ getWindow: () => mainWindow, ffmpegPath: FFMPEG_PATH });
 require('./studio-apex.cjs').registerApex({ getWindow: () => mainWindow });
 require('./studio-omega.cjs').registerOmega({ getWindow: () => mainWindow, ffmpegPath: FFMPEG_PATH });
+require('./studio-cut.cjs').registerCut({ getWindow: () => mainWindow, ffmpegPath: FFMPEG_PATH });
 require('./render-queue.cjs').registerRenderQueue({ getWindow: () => mainWindow, finishVideo: (...a) => finishVideo(...a) });
 
 // Headless CLI Batch Mode detection

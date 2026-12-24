@@ -99,6 +99,10 @@ contextBridge.exposeInMainWorld('kromaAPI', {
   healthGpu: () => ipcRenderer.invoke('health:gpu'),
   onHealthProgress: (cb) => { const l = (_e, p) => cb(p); ipcRenderer.on('health:progress', l); return () => ipcRenderer.removeListener('health:progress', l); },
 
+  // Montage vidéo
+  cut: (what, p) => (/^(pick|open|strip|peaks|silences|keep|render|cancel)$/.test(what) ? ipcRenderer.invoke(`cut:${what}`, p) : Promise.resolve({ ok: false, error: 'Action inconnue' })),
+  onCutProgress: (cb) => { const l = (_e, p) => cb(p); ipcRenderer.on('cut:progress', l); return () => ipcRenderer.removeListener('cut:progress', l); },
+
   // MCP
   mcpStatus: () => ipcRenderer.invoke('mcp:status'),
   mcpStart: (port) => ipcRenderer.invoke('mcp:start', port),

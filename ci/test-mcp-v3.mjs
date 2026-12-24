@@ -3,7 +3,7 @@ import fs from 'node:fs';
 const [out, port = '43210'] = process.argv.slice(2); fs.mkdirSync(out, { recursive: true }); let id = 0, bad = 0;
 const rpc = async (method, params) => (await (await fetch(`http://127.0.0.1:${port}/mcp`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }), signal: AbortSignal.timeout(110000) })).json());
 const call = async (label, name, args, check) => { const t = Date.now(); let ok = false, txt = ''; try { const r = await rpc('tools/call', { name, arguments: args }); txt = r.result?.content?.map((c) => c.text || c.type).join(' ') || JSON.stringify(r.error); ok = Boolean(r.result) && !r.result.isError && (!check || check(txt)); } catch (e) { txt = e.message; } if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'} ${label} (${Date.now() - t} ms) ${txt.replace(/\s+/g, ' ').slice(0, 130)}`); return txt; };
-const file = (f, min) => () => fs.existsSync(`${out}/${f}`) && fs.statSync(`${out}/${f}`).size > min, h = await (await fetch(`http://127.0.0.1:${port}/health`)).json(); console.log('health', JSON.stringify(h)); if (h.tools !== 70) bad++;
+const file = (f, min) => () => fs.existsSync(`${out}/${f}`) && fs.statSync(`${out}/${f}`).size > min, h = await (await fetch(`http://127.0.0.1:${port}/health`)).json(); console.log('health', JSON.stringify(h)); if (h.tools !== 74) bad++;
 await call('coffre', 'browse_vault', { action: 'summary' });
 await call('modèles 3D', 'browse_vault', { action: 'list', folder: 'studio-vault/models', query: 'Knight' }, (t) => /Knight/.test(t));
 await call('manuel', 'browse_vault', { action: 'read_doc', path: 'sdk-docs/1_Manuel/02_IA_locale.md' }, (t) => /BiRefNet/.test(t));

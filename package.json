@@ -1,7 +1,7 @@
 {
   "name": "kroma2d-studio",
   "productName": "Kroma2D Studio",
-  "version": "8.0.0",
+  "version": "9.0.0",
   "private": true,
   "description": "Studio 2D complet et hors ligne : dessin, animation, squelettes, 3D vers 2D, effets, musique et vidéo.",
   "homepage": "https://kroma2d.web.app",

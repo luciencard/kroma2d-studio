@@ -2,7 +2,7 @@
 
 Studio 2D complet et hors ligne pour Windows, macOS et Linux : dessin pixel et HD, animation, squelettes, 3D vers 2D, effets, musique, storyboard, vidéo et IA locale.
 
-Version 8, « OMEGA Edition » : voxels et low-poly, matières destructibles, jeux complets sans code, dialogues parlés hors ligne, mondes générés, météo, interfaces de jeu, aquarelle, versions du projet, file de rendu et serveur MCP de 70 outils.
+Version 9 : vrai montage vidéo à plusieurs pistes avec voix off et sous-titres mot à mot, laboratoire de couleurs, pinceaux Photoshop (.abr), modificateurs et booléens 3D, mouvement secondaire des squelettes, décors à plusieurs plans et nouveaux blocs de jeu, serveur MCP de 74 outils.
 
 **Télécharger : https://kroma2d.web.app**
 

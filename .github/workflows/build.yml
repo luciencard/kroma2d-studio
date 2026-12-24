@@ -4,7 +4,7 @@ name: Installateurs
 on:
   workflow_dispatch:
     inputs:
-      tag: { description: Release à compléter, required: true, default: v8.0.0 }
+      tag: { description: Release à compléter, required: true, default: v9.0.0 }
       matrice: { description: Machines et options (JSON), required: true, default: '[{"os":"windows-latest","args":"--win --x64","exe":"release/win-unpacked/Kroma2D-Studio.exe"},{"os":"macos-15","args":"--mac dmg --arm64","exe":"release/mac-arm64/Kroma2D Studio.app/Contents/MacOS/Kroma2D Studio"},{"os":"ubuntu-latest","args":"--linux AppImage deb --x64","exe":"release/linux-unpacked/kroma2d-studio"}]' }
 permissions: { contents: write }
 jobs:
@@ -43,6 +43,7 @@ jobs:
           node ci/test-mcp-v3.mjs "$(node -p 'process.argv[1].split("\\").join("/")' "$RUNNER_TEMP")/sorties"; R=$?
           [ $R = 0 ] && { node ci/test-mcp-v4.mjs "$(node -p 'process.argv[1].split("\\").join("/")' "$RUNNER_TEMP")/sorties4" "$PWD/vendor/bin/ffmpeg$([ "$RUNNER_OS" = Windows ] && echo .exe)"; R=$?; }
           [ $R = 0 ] && { node ci/test-mcp-v5.mjs "$(node -p 'process.argv[1].split("\\").join("/")' "$RUNNER_TEMP")/sorties5"; R=$?; }
+          [ $R = 0 ] && { node ci/test-mcp-pro.mjs "$(node -p 'process.argv[1].split("\\").join("/")' "$RUNNER_TEMP")/sorties9" "$PWD/vendor/bin/ffmpeg$([ "$RUNNER_OS" = Windows ] && echo .exe)"; R=$?; }
           kill $APP || true; [ $R = 0 ] || { tail -40 app.log; exit $R; }
       - name: Attacher à la release
         run: |
