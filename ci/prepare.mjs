@@ -27,7 +27,7 @@ else {
   } else {
     source = 'https://ffmpeg.martin-riedl.de/redirect/latest/macos/arm64/release/';
     for (const x of ['ffmpeg', 'ffprobe']) unzip(get(`${source}${x}.zip`, `${x}.zip`), bin);
-    fs.copyFileSync(get('https://www.gnu.org/licenses/gpl-3.0.txt', 'gpl.txt'), path.join(bin, 'FFMPEG-LICENSE.txt'));
+    fs.copyFileSync(path.resolve('ci/gpl-3.0.txt'), path.join(bin, 'FFMPEG-LICENSE.txt'));
   }
   for (const x of ['ffmpeg', 'ffprobe']) fs.chmodSync(path.join(bin, x), 0o755);
   fs.writeFileSync(path.join(V, 'manifest-bin.json'), JSON.stringify(['ffmpeg', 'ffprobe', 'FFMPEG-LICENSE.txt'].map((x) => ({ file: `bin/${x}`, bytes: fs.statSync(path.join(bin, x)).size, sha256: sha(path.join(bin, x)), source: x.includes('LICENSE') ? 'https://ffmpeg.org/legal.html' : source, license: 'GPL-3.0', author: P === 'linux' ? 'FFmpeg / BtbN' : 'FFmpeg / Martin Riedl' })), null, 1));
