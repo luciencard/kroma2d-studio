@@ -1,12 +1,12 @@
 {
   "name": "kroma2d-studio",
   "productName": "Kroma2D Studio",
-  "version": "9.0.0",
+  "version": "9.0.1",
   "private": true,
   "description": "Studio 2D complet et hors ligne : dessin, animation, squelettes, 3D vers 2D, effets, musique et vidéo.",
   "homepage": "https://kroma2d.web.app",
   "author": "Kroma2D Studio <noreply@kroma2d.web.app>",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE.txt",
   "main": "electron/main.cjs",
   "type": "module",
   "scripts": {
@@ -19,9 +19,9 @@
   "build": {
     "appId": "com.kroma2d.studio",
     "productName": "Kroma2D Studio",
-    "copyright": "Copyright (c) 2026 Kroma2D Studio (MIT License)",
+    "copyright": "Copyright (c) 2026 Kroma2D Studio. Tous droits réservés.",
     "directories": { "output": "release", "buildResources": "build" },
-    "files": ["dist/**/*", "electron/**/*", "LICENSE-MIT.txt", "package.json"],
+    "files": ["dist/**/*", "electron/**/*", "LICENSE.txt", "LICENCES-TIERS.txt", "package.json"],
     "asarUnpack": ["electron/mcp-stdio-bridge.cjs", "electron/cli-batch.cjs", "electron/collab-server.cjs", "node_modules/onnxruntime-node/**", "electron/ai-*.cjs"],
     "extraResources": [
       { "from": "vendor/audio-vault", "to": "audio-vault" },
@@ -29,7 +29,9 @@
       { "from": "vendor/bin", "to": "bin" },
       { "from": "vendor/sdk-docs", "to": "sdk-docs" },
       { "from": "vendor", "to": "licenses", "filter": ["manifest-*.json"] },
-      { "from": "build/icon.png", "to": "icon.png" }
+      { "from": "build/icon.png", "to": "icon.png" },
+      { "from": "LICENSE.txt", "to": "licenses/LICENSE.txt" },
+      { "from": "LICENCES-TIERS.txt", "to": "licenses/LICENCES-TIERS.txt" }
     ],
     "compression": "normal",
     "npmRebuild": false,
@@ -37,7 +39,7 @@
     "win": { "executableName": "Kroma2D-Studio", "icon": "build/icon.ico", "target": [{ "target": "nsis", "arch": ["x64"] }] },
     "nsis": {
       "artifactName": "Kroma2D-Studio-Setup.${ext}",
-      "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true,
+      "license": "LICENSE.txt", "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "Kroma2D Studio",
       "installerLanguages": ["fr_FR", "en_US"], "differentialPackage": false
     },
