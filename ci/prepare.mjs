@@ -16,8 +16,11 @@ if (P === 'win32') unzip(get(BASE + 'kroma2d-ffmpeg-win-x64.zip', 'ff.zip'), V);
 else {
   let source;
   if (P === 'linux') {
-    source = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.1-latest-linux64-gpl-9.1.tar.xz';
-    run('tar', ['-xJf', get(source, 'ff.tar.xz'), '-C', T]);
+    // Dernière construction datée de FFmpeg 9.1 : l'adresse « latest » disparaît par moments.
+    const liste = JSON.parse(execFileSync('gh', ['api', 'repos/BtbN/FFmpeg-Builds/releases?per_page=5'], { maxBuffer: 5e7 }).toString()), a = liste.flatMap((r) => r.assets).find((x) => /^ffmpeg-n9\.1-\d.*-linux64-gpl-9\.1\.tar\.xz$/.test(x.name) && x.digest);
+    if (!a) throw new Error('FFmpeg 9.1 pour Linux introuvable'); source = a.browser_download_url;
+    const f = get(source, 'ff.tar.xz'); if (`sha256:${sha(f)}` !== a.digest) throw new Error('FFmpeg : empreinte différente');
+    run('tar', ['-xJf', f, '-C', T]);
     const d = path.join(T, fs.readdirSync(T).find((x) => x.startsWith('ffmpeg-') && !x.endsWith('.xz')));
     for (const x of ['ffmpeg', 'ffprobe']) fs.copyFileSync(path.join(d, 'bin', x), path.join(bin, x));
     fs.copyFileSync(path.join(d, 'LICENSE.txt'), path.join(bin, 'FFMPEG-LICENSE.txt'));
