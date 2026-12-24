@@ -1,0 +1,17 @@
+# Copie les voix hors ligne depuis leur source, vérifie leur empreinte, puis les range dans la release de contenu.
+name: Voix
+on: { workflow_dispatch: {} }
+permissions: { contents: write }
+jobs:
+  voix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env: { GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p t/ai-models/tts
+          node -e "for (const m of require('./vendor/manifest-ai.json')) if (m.file.includes('/tts/')) console.log(m.sha256, 't/' + m.file, m.source)" > liste
+          while read -r h f u; do curl -fsSL --retry 4 -o "$f" "$u"; echo "$h  $f" | sha256sum -c -; done < liste
+          (cd t && zip -q -0 -r ../Kroma2D-pack-voix.zip ai-models)
+          gh release upload contenu-v6 t/ai-models/tts/* Kroma2D-pack-voix.zip --clobber -R ${{ github.repository }}
