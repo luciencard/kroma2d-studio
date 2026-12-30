@@ -1,0 +1,12 @@
+/** La simulation tourne ici : dessiner et régler restent fluides quelle que soit la quantité de matière. */
+import { EMPTY, MATS, SAND_PRESETS, SandPack, SandWorld, unpackSand } from '../engine/fallingSand';
+let s = new SandWorld(256, 144), frame = 0, tick: ((s: SandWorld, f: number) => void) | undefined;
+export type SandMsg = { t: 'new'; w: number; h: number; preset?: string; pack?: SandPack } | { t: 'stamp'; im: { width: number; height: number; data: Uint8ClampedArray }; m: number | 'auto'; scale: number } | { t: 'line'; a: [number, number, number, number]; r: number; m: number; d: number } | { t: 'boom'; x: number; y: number; r: number } | { t: 'frame'; steps: number; wind: number; buf: ArrayBuffer | null } | { t: 'pack' } | { t: 'bake'; frames: number; every: number; wind: number };
+const counts = () => { const n = new Array(MATS.length).fill(0); for (const v of s.mat) n[v]++; return n; };
+self.onmessage = ({ data: d }: MessageEvent<SandMsg>) => {
+  if (d.t === 'new') { tick = undefined; frame = 0; if (d.pack) s = unpackSand(d.pack); else { s = new SandWorld(d.w, d.h, 1 + ((Math.random() * 1e6) | 0)); const p = d.preset && SAND_PRESETS[d.preset]; if (p) { p.build(s); tick = p.tick; } } }
+  else if (d.t === 'stamp') s.stamp(d.im, Math.round((s.w - d.im.width * d.scale) / 2), Math.max(0, Math.round(s.h - 3 - d.im.height * d.scale)), d.m, d.scale);
+  else if (d.t === 'line') s.line(...d.a, d.r, d.m, d.m === EMPTY ? 1 : d.d); else if (d.t === 'boom') s.explode(d.x, d.y, d.r, 1.4); else if (d.t === 'pack') self.postMessage({ t: 'pack', pack: s.pack() });
+  else if (d.t === 'frame') { s.wind = d.wind; const t0 = performance.now(); for (let k = 0; k < d.steps; k++) { tick?.(s, frame++); s.step(); } const n = s.w * s.h * 4, px = d.buf && d.buf.byteLength === n ? new Uint8ClampedArray(d.buf) : new Uint8ClampedArray(n); s.render(px); const boom = s.events.length; s.events = []; self.postMessage({ t: 'frame', w: s.w, h: s.h, buf: px.buffer, ms: performance.now() - t0, debris: s.debris.length, boom, counts: frame % 15 < d.steps || !d.steps ? counts() : null }, { transfer: [px.buffer] }); }
+  else if (d.t === 'bake') { s.wind = d.wind; for (let i = 0; i < d.frames; i++) { const px = new Uint8ClampedArray(s.w * s.h * 4); s.render(px); self.postMessage({ t: 'baked', i, n: d.frames, w: s.w, h: s.h, buf: px.buffer }, { transfer: [px.buffer] }); for (let k = 0; k < d.every; k++) { tick?.(s, frame++); s.step(); } } }
+};

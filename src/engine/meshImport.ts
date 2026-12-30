@@ -1,0 +1,17 @@
+/** Lecture .glb, .gltf et .obj vers des triangles nus et leur couleur, pour la voxelisation et le low-poly. */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
+export interface Soup { tris: Float32Array; color: (tri: number, u: number, v: number) => [number, number, number]; parts: { name: string; from: number; to: number }[] }
+export async function meshSoup(name: string, data: Uint8Array): Promise<Soup> {
+  const root: THREE.Object3D = name.toLowerCase().endsWith('.obj') ? new OBJLoader().parse(new TextDecoder().decode(data)) : (await new Promise<{ scene: THREE.Group }>((ok, no) => new GLTFLoader().parse(data.slice().buffer as ArrayBuffer, '', ok as never, no))).scene; root.updateMatrixWorld(true);
+  const pos: number[] = [], shade: ((k: number, u: number, v: number) => [number, number, number])[] = [], owner: [number, number][] = [], parts: Soup['parts'] = [], P = new THREE.Vector3();
+  root.traverse((o) => {
+    const m = o as THREE.Mesh; if (!m.isMesh) return; const g = m.geometry, at = g.getAttribute('position'), uv = g.getAttribute('uv'), vc = g.getAttribute('color'), n = g.index ? g.index.count : at.count, ix = (i: number) => (g.index ? g.index.getX(i) : i), mats = Array.isArray(m.material) ? m.material : [m.material], from = pos.length / 9;
+    const tex = mats.map((q) => { const t = (q as THREE.MeshStandardMaterial).map, im = t?.image as CanvasImageSource & { width: number; height: number }; if (!t || !im?.width || typeof document === 'undefined') return null; const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d')!; x.drawImage(im, 0, 0); return { ...{ w: im.width, h: im.height, flip: t.flipY }, d: x.getImageData(0, 0, im.width, im.height).data }; }), col = mats.map((q) => { const c = ((q as THREE.MeshStandardMaterial).color || new THREE.Color('#c8c8cf')).clone().convertLinearToSRGB(); return [c.r * 255, c.g * 255, c.b * 255]; });
+    for (let i = 0; i + 2 < n; i += 3) { const I = [ix(i), ix(i + 1), ix(i + 2)], gi = g.groups.length ? Math.max(0, g.groups.findIndex((q) => i >= q.start && i < q.start + q.count)) : 0, mi = Math.min(mats.length - 1, g.groups[gi]?.materialIndex || 0); for (const k of I) { if ((m as THREE.SkinnedMesh).isSkinnedMesh) m.getVertexPosition(k, P); else P.fromBufferAttribute(at, k); P.applyMatrix4(m.matrixWorld); pos.push(P.x, P.y, P.z); }
+      shade.push((_, u, v) => { const t = tex[mi], w = 1 - u - v; let c = col[mi]; if (vc) c = c.map((q, j) => q * Math.sqrt(vc.getComponent(I[0], j) * w + vc.getComponent(I[1], j) * u + vc.getComponent(I[2], j) * v)); if (!t || !uv) return c as [number, number, number]; const U = uv.getX(I[0]) * w + uv.getX(I[1]) * u + uv.getX(I[2]) * v, V = uv.getY(I[0]) * w + uv.getY(I[1]) * u + uv.getY(I[2]) * v, fr = (q: number) => q - Math.floor(q), x = Math.min(t.w - 1, Math.floor(fr(U) * t.w)), y = Math.min(t.h - 1, Math.floor(fr(t.flip ? 1 - V : V) * t.h)), k = (y * t.w + x) * 4; return [(t.d[k] * c[0]) / 255, (t.d[k + 1] * c[1]) / 255, (t.d[k + 2] * c[2]) / 255]; }); owner.push([from, i / 3]); }
+    parts.push({ name: m.name || `Pièce ${parts.length + 1}`, from, to: pos.length / 9 });
+  });
+  if (!pos.length) throw new Error('Ce fichier ne contient aucun maillage'); return { tris: new Float32Array(pos), color: (t, u, v) => shade[t](t, u, v), parts };
+}

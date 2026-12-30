@@ -1,0 +1,10 @@
+/** Transforme des cases générées en niveau jouable : bords fermés, départ et sortie dans la plus grande zone. */
+import type { LevelEntity } from '../types/v5';
+import { flood, Grid, reachable, World } from './wfcGenerator';
+export function worldFromCells(g: Grid, ts: number, mode: World['mode'], seed: number): World {
+  const { w, h } = g, tiles = g.cells.map((v) => (v === 1 || v === 2 ? v : 0)), decor = g.cells.map((v) => (v > 2 ? v : 0)), E: LevelEntity[] = [], put = (kind: LevelEntity['kind'], name: string, i: number, hh = ts) => E.push({ id: `${kind}-${seed}-${E.length}`, kind, name, x: (i % w) * ts, y: Math.floor(i / w) * ts + ts - hh, w: ts, h: hh });
+  for (let i = 0; i < w * h; i++) { const x = i % w, y = (i / w) | 0; if (!x || x === w - 1 || y === h - 1 || (mode === 'topdown' && !y)) { tiles[i] = 1; decor[i] = 0; } } const free = (i: number) => tiles[i] !== 1; let best: number[] = [];
+  if (mode === 'topdown') { const seen = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) { if (!free(i) || seen[i]) continue; const d = flood(tiles, w, h, i % w, (i / w) | 0), z: number[] = []; d.forEach((v, k) => { if (v >= 0) { seen[k] = 1; z.push(k); } }); if (z.length > best.length) best = z.sort((p, q) => d[p] - d[q]); } }
+  else { const stand: number[] = []; for (let i = 0; i < w * (h - 1); i++) if (free(i) && tiles[i + w] && i >= w) stand.push(i); const step = Math.max(1, Math.floor(stand.length / 40)); for (let k = 0; k < stand.length; k += step) { const i = stand[k], r = [...reachable(tiles, w, h, i % w, (i / w) | 0)]; if (r.length > best.length) best = r.sort((p, q) => Math.abs((p % w) - (i % w)) - Math.abs((q % w) - (i % w))); } }
+  if (!best.length) throw new Error('La carte n’a aucune case libre : l’exemple contient trop de murs'); const s = best[0], e = best[best.length - 1]; put('spawn', 'Départ', s); if (e !== s) put('exit', 'Sortie', e); const n = Math.min(12, Math.floor(best.length / 40)); for (let k = 1; k <= n; k++) put(k % 3 ? 'coin' : 'enemy', k % 3 ? 'Pièce' : 'Ennemi', best[Math.floor((k * (best.length - 1)) / (n + 1))], ts * 0.7); return { cols: w, rows: h, tiles, decor, entities: E, mode };
+}

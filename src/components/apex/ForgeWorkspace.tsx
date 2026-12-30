@@ -1,0 +1,37 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Dices, Hammer, Trash2 } from 'lucide-react';
+import { useApexStore } from '../../store/useApexStore';
+import { useStudioStore } from '../../store/useStudioStore';
+import { registerViewportCapture } from '../../store/useV5Store';
+import { animateForge, connectForge, evalForge, FORGE_DEFS, ForgeKind, ForgeNode, forgePreset, makeForgeNode } from '../../engine/proceduralForge';
+import { BlenderSlider, ProButton, ProColorButton, ProSection, ProSelect } from '../ui/ProControls';
+import { CanvasView, Hint, toCanvas } from '../v6/shared';
+import { NodeBoard, Row, Shell, toast } from './ui';
+
+const KINDS = Object.keys(FORGE_DEFS) as ForgeKind[], GENS = KINDS.filter((k) => !FORGE_DEFS[k].inputs.length);
+export const ForgeParams: React.FC<{ node: ForgeNode; onChange: (p: ForgeNode['params']) => void }> = ({ node, onChange }) => <>{FORGE_DEFS[node.kind].params.map((p) => { const v = node.params[p.key], set = (x: number | string) => onChange({ ...node.params, [p.key]: x }); return p.color ? <Row key={p.key} className="justify-between text-[11px] text-[#a1a1aa]"><span>{p.label}</span><ProColorButton value={String(v)} onChange={set} /></Row> : p.options ? <ProSelect key={p.key} compact value={String(v)} options={p.options.map(([value, label]) => ({ value, label: `${p.label} : ${label}` }))} onChange={set} /> : <BlenderSlider key={p.key} compact label={p.label} value={Number(v)} min={p.min!} max={p.max!} step={p.step} onChange={set} />; })}</>;
+const Thumb: React.FC<{ image: ImageData; seed: number; active: boolean; onClick: () => void }> = ({ image, seed, active, onClick }) => <button type="button" onClick={onClick} title={`Graine ${seed}`} className={`relative aspect-square checker-bg border rounded-[2px] cursor-pointer ${active ? 'border-white' : 'border-[#333338] hover:border-[#71717a]'}`}><CanvasView image={image} pixelated /><span className="absolute bottom-0 right-0 px-1 text-[8px] font-mono bg-[#18181a]/85 text-[#a1a1aa]">{seed}</span></button>;
+
+export const ForgeWorkspace: React.FC = () => {
+  const { forge: g, forgeSeed: seed, set } = useApexStore(), [sel, setSel] = useState<string | null>(null), [variants, setVariants] = useState<{ seed: number; image: ImageData }[]>([]), [frames, setFrames] = useState(12), ref = useRef<ImageData | null>(null);
+  const image = useMemo(() => { try { return evalForge(g, seed); } catch { return null; } }, [g, seed]); ref.current = image;
+  useEffect(() => registerViewportCapture('forge', () => (ref.current ? toCanvas(ref.current).toDataURL() : null)), []);
+  // Les vingt variantes sont calculées une par une pour ne jamais bloquer l'interface.
+  useEffect(() => { let on = true; const out: typeof variants = [], base = Math.floor((seed - 1) / 20) * 20 + 1; const go = (i: number) => { if (!on) return; if (i >= 20) { setVariants(out); return; } try { out.push({ seed: base + i, image: evalForge(g, base + i) }); } catch { /* graphe incomplet pendant l'édition */ } setTimeout(() => go(i + 1)); }; const t = setTimeout(() => go(0), 120); return () => { on = false; clearTimeout(t); }; }, [g, Math.floor((seed - 1) / 20)]);
+  const node = g.nodes.find((n) => n.id === sel), patch = (id: string, p: Partial<ForgeNode>) => set({ forge: { ...g, nodes: g.nodes.map((n) => (n.id === id ? { ...n, ...p } : n)) } }), remove = (id: string) => { set({ forge: { ...g, nodes: g.nodes.filter((n) => n.id !== id), edges: g.edges.filter((e) => e.from !== id && e.to !== id) } }); setSel(null); };
+  const open = useStudioStore((s) => s.openFramesInNewTab), animated = g.nodes.some((n) => 'phase' in n.params), name = FORGE_DEFS[g.nodes.find((n) => GENS.includes(n.kind))?.kind || 'sword'].label;
+  return <Shell icon={<Hammer size={13} />} title="Forge procédurale" actions={<>
+    <ProSelect compact className="w-40" value="" placeholder="Partir d’un modèle…" options={GENS.map((k) => ({ value: k, label: FORGE_DEFS[k].label }))} onChange={(k) => { set({ forge: forgePreset(k as ForgeKind, g.size) }); setSel(null); }} />
+    <ProSelect compact className="w-24" value={g.size} options={[16, 24, 32, 48, 64, 96, 128, 256].map((v) => ({ value: v, label: `${v} px` }))} onChange={(size) => set({ forge: { ...g, size } })} />
+    <ProButton compact onClick={() => set({ forgeSeed: 1 + Math.floor(Math.random() * 1e6) })}><Dices size={11} /> Graine au hasard</ProButton>
+    <ProButton compact disabled={!variants.length} onClick={() => open(`${name}_variantes`, variants.map((v) => v.image), 8, 'animate')}>Les 20 variantes</ProButton>
+    <ProButton compact variant="primary" disabled={!image} onClick={() => open(`${name}_${seed}`, [image!], 8, 'draw')}>Ouvrir dans le dessin</ProButton></>}
+    left={<><ProSection title="Ajouter un nœud">{(['Générateurs', 'Matières', 'Pixel art', 'Assemblage'] as const).map((q) => <div key={q} className="space-y-1"><p className="text-[10px] text-[#71717a]">{q}</p><div className="flex flex-wrap gap-1">{KINDS.filter((k) => FORGE_DEFS[k].group === q && k !== 'output').map((k) => <ProButton key={k} compact onClick={() => { const n = makeForgeNode(k, 60, 60 + (g.nodes.length % 6) * 40); set({ forge: { ...g, nodes: [...g.nodes, n] } }); setSel(n.id); }}>{FORGE_DEFS[k].label}</ProButton>)}</div></div>)}</ProSection></>}
+    right={<><ProSection title="Résultat"><div className="aspect-square checker-bg border border-[#333338] flex items-center justify-center">{image ? <CanvasView image={image} pixelated /> : <Hint>Reliez un générateur à la sortie.</Hint>}</div><BlenderSlider label="Graine" value={seed} min={1} max={1000000} onChange={(v) => set({ forgeSeed: Math.max(1, Math.round(v)) })} />
+      {animated && <Row><BlenderSlider compact className="flex-1" label="Images" value={frames} min={2} max={60} onChange={setFrames} /><ProButton compact onClick={() => open(`${name}_anim`, animateForge(g, seed, frames), 12, 'animate')}>Animer</ProButton></Row>}</ProSection>
+      {node ? <ProSection title={FORGE_DEFS[node.kind].label} rightSlot={node.kind !== 'output' && <ProButton compact variant="danger" onClick={() => remove(node.id)}><Trash2 size={10} /></ProButton>}><ForgeParams node={node} onChange={(params) => patch(node.id, { params })} /></ProSection> : <ProSection title="Nœud"><Hint>Choisissez un nœud pour le régler. Tirez depuis le point de droite pour relier ; clic droit sur un lien pour le couper.</Hint></ProSection>}</>}
+    bottom={<div className="h-[148px] shrink-0 bg-[#1e1e21] border-t border-[#333338] p-2 grid grid-cols-10 grid-rows-2 gap-1 justify-center" style={{ gridTemplateColumns: 'repeat(10, 62px)' }}>{variants.map((v) => <Thumb key={v.seed} {...v} active={v.seed === seed} onClick={() => set({ forgeSeed: v.seed })} />)}</div>}>
+    <NodeBoard selected={sel} onSelect={setSel} onMove={(id, x, y) => patch(id, { x, y })} onConnect={(a, b, p) => { try { set({ forge: connectForge(g, a, b, p as 'a' | 'b') }); } catch (e) { toast((e as Error).message, 'warning'); } }} onRemoveEdge={(id) => set({ forge: { ...g, edges: g.edges.filter((e) => `${e.from}>${e.to}:${e.port}` !== id) } })}
+      nodes={g.nodes.map((n) => ({ id: n.id, x: n.x, y: n.y, title: FORGE_DEFS[n.kind].label, output: n.kind !== 'output', inputs: FORGE_DEFS[n.kind].inputs.map((id, i, l) => ({ id, label: l.length > 1 ? ['Dessous', 'Dessus'][i] : 'Entrée' })) }))} edges={g.edges.map((e) => ({ id: `${e.from}>${e.to}:${e.port}`, ...e }))} />
+  </Shell>;
+};

@@ -1,0 +1,1 @@
+export const FLUID_KEYS: [string, string, number, number][] = [['buoyancy', 'Montée', 0.5, 3], ['vorticity', 'Tourbillons', 0.1, 1], ['windX', 'Vent', 0, 0.8], ['dissipation', 'Dissipation', 2, 0.4]];

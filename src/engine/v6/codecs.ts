@@ -1,0 +1,3 @@
+/** Codecs MP4 proposés : logiciels toujours, matériels seulement s'ils ont réellement encodé un test sur cette machine. */
+const HW: [string, string][] = [['h264_nvenc', 'H.264 NVENC'], ['hevc_nvenc', 'H.265 NVENC'], ['av1_nvenc', 'AV1 NVENC'], ['h264_qsv', 'H.264 QuickSync'], ['hevc_qsv', 'H.265 QuickSync'], ['av1_qsv', 'AV1 QuickSync'], ['h264_amf', 'H.264 AMF'], ['hevc_amf', 'H.265 AMF'], ['av1_amf', 'AV1 AMF']];
+export const codecOptions = (hw: string[]) => [{ value: 'h264', label: 'H.264' }, { value: 'h265', label: 'H.265' }, { value: 'av1', label: 'AV1' }, ...HW.filter(([v]) => hw.includes(v)).map(([value, label]) => ({ value, label }))];

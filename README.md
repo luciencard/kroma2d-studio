@@ -14,12 +14,24 @@ Version 9 : vrai montage vidéo à plusieurs pistes avec voix off et sous-titres
 
 L'application contient ses sons, ses modèles 3D, ses textures et FFmpeg. Les modèles d'IA et les voix (1,46 Go) s'installent une seule fois depuis l'application, puis tout fonctionne sans internet. Pour un ordinateur sans connexion, copiez `Kroma2D-pack-IA.zip` et `Kroma2D-pack-voix.zip` (release [contenu-v6](https://github.com/luciencard/kroma2d-studio/releases/tag/contenu-v6)), extrayez-les, puis choisissez « Depuis un dossier… ».
 
-## Contenu de ce dépôt
+## Construire depuis la source
 
+```
+npm ci
+npm run typecheck
+npm test
+npm run build
+npm start
+```
+
+- `src/` : interface et moteurs, en TypeScript et React
 - `electron/` : application de bureau, moteur IA local, serveur MCP
-- `dist/` : interface compilée
+- `scripts/` : tests et préparation des ressources
+- `dist/` : interface compilée ; GitHub vérifie à chaque envoi qu'elle vient bien de `src/`
 - `ci/` et `.github/` : construction et essais des installateurs sur les trois systèmes
 
 ## Licences
 
-© 2026 Kroma2D Studio, tous droits réservés, à partir de la version 9.0.1 ([texte complet](LICENSE.txt)). L'utilisation est gratuite et vos créations vous appartiennent. Copier, revendre, modifier ou renommer l'application est interdit sans accord écrit. Les bibliothèques d'autres auteurs gardent leur licence ([liste](LICENCES-TIERS.txt)). FFmpeg est fourni sous GPL 3.0, sources sur [ffmpeg.org](https://ffmpeg.org/download.html). eSpeak NG, lancé à part pour la prononciation, est fourni sous GPL 3.0, sources sur [GitHub](https://github.com/espeak-ng/espeak-ng). Chaque ressource garde sa licence, listée avec son auteur dans `vendor/manifest-*.json` et dans l'application (Coffre, « Crédits et licences »).
+Le code de Kroma2D Studio est sous [licence MIT](LICENSE.txt) à partir de la version 9.0.2. Le nom et le logo ne sont pas compris : une version modifiée doit porter un autre nom. Vos créations vous appartiennent.
+
+Les bibliothèques d'autres auteurs gardent leur licence ([liste](LICENCES-TIERS.txt)), ainsi que les palettes connues (PICO-8, Sweetie 16, Endesga 32, Resurrect, SLSO8), créditées dans `src/assets/palettes.ts`. FFmpeg est fourni comme programme séparé sous GPL 3.0, sources sur [ffmpeg.org](https://ffmpeg.org/download.html). eSpeak NG, lancé à part pour la prononciation, est fourni sous GPL 3.0, sources sur [GitHub](https://github.com/espeak-ng/espeak-ng). Chaque ressource garde sa licence, listée avec son auteur dans `vendor/manifest-*.json` et dans l'application (Coffre, « Crédits et licences »).

@@ -1,0 +1,14 @@
+/** Modèles de blueprints prêts à l'emploi. */
+import { Blueprint, bpId, GameVar, makeNode, Val } from './gameBlueprints';
+type Step = [type: string, p?: Record<string, Val>, port?: string, from?: number];
+/** Chaîne de nœuds : chaque étape suit la précédente, ou l'étape `from`. */
+export function chain(name: string, target: string, ...rows: Step[][]): Blueprint { const nodes: Blueprint['nodes'] = [], edges: Blueprint['edges'] = []; rows.forEach((R, y) => { const at: { id: string; x: number; y: number }[] = []; R.forEach(([t, p, port = '', from], i) => { const pr = i ? at[from ?? i - 1] : null, n = makeNode(t, pr ? pr.x + 200 : 40, pr ? pr.y + (from !== undefined && from !== i - 1 ? 90 : 0) : 40 + y * 190, p); at.push(n); nodes.push(n); if (pr) edges.push({ id: bpId('e'), from: pr.id, port, to: n.id }); }); }); return { id: bpId('b'), name, target, nodes, edges }; }
+export const BP_TEMPLATES: Record<string, { label: string; vars?: GameVar[]; make: () => Blueprint }> = {
+  tir: { label: 'Tir avec munitions', vars: [{ name: 'Munitions', type: 'number', value: 12 }], make: () => chain('Tir', 'player', [['onKeyPressed', { key: 'x' }], ['if', { cond: 'Munitions > 0' }], ['shoot', {}, 'yes'], ['set', { var: 'Munitions', op: '-', value: 1 }], ['message', { text: 'Plus de munitions' }, 'no', 1]]) },
+  meute: { label: 'Ennemis qui poursuivent de près', make: () => chain('Poursuite', 'enemy', [['onTimer', { every: 0.5 }], ['if', { cond: 'dist(moi.x, moi.y, joueur.x, joueur.y) < 260' }], ['ai', { ai: 'chase', speed: 120 }, 'yes'], ['ai', { ai: 'patrol', speed: 60 }, 'no', 1]]) },
+  vagues: { label: 'Vagues d’ennemis', vars: [{ name: 'Vague', type: 'number', value: 0 }], make: () => chain('Vagues', 'game', [['onTimer', { every: 2 }], ['if', { cond: 'ennemis == 0' }], ['set', { var: 'Vague', op: '+', value: 1 }, 'yes'], ['message', { text: 'Vague {Vague}' }], ['spawner', { n: 'Vague + 1', every: 1, x: 'joueur.x + 260', y: 'joueur.y - 80' }]]) },
+  victoire: { label: 'Score à atteindre', make: () => chain('Objectif', 'game', [['onUpdate', {}], ['if', { cond: 'Score >= 300' }], ['end', { text: 'Gagné avec {Score} points' }, 'yes']]) },
+  porte: { label: 'Zone qui lance un plan de caméra', make: () => chain('Révélation', 'game', [['onTriggerEnter', {}], ['camera', { x: 'moi.x + 300', y: 'moi.y - 60', zoom: 1.5 }], ['shake', {}], ['message', { text: 'Quelque chose s’est ouvert…' }]]) },
+  vies: { label: 'Trois vies', vars: [{ name: 'Vies', type: 'number', value: 3 }], make: () => chain('Vies', 'game', [['onDeath', { with: 'player' }], ['set', { var: 'Vies', op: '-', value: 1 }], ['if', { cond: 'Vies <= 0' }], ['end', { text: 'Perdu' }, 'yes']]) },
+  point: { label: 'Sauvegarde automatique', make: () => chain('Sauvegarde', 'game', [['onTimer', { every: 30 }], ['save', {}]], [['onKeyPressed', { key: 'f' }], ['load', {}]]) },
+};
