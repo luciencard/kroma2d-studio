@@ -13,7 +13,7 @@ import { COMP_DEFS, COMP_PRESETS, connectNodes, maskAt, makeCompNode } from '../
 import { retimePlan, jointAngles, type Pt4 } from '../src/engine/v6/ai';
 
 const V = path.resolve(import.meta.dirname, '../vendor'); let failed = 0;
-const test = async (name: string, f: () => unknown) => { const t = Date.now(); try { const r = await f(); console.log(`PASS [${name}] ${r ?? ''} (${Date.now() - t} ms)`); } catch (e) { failed++; console.log(`FAIL [${name}] ${(e as Error).message}`); } };
+const test = async (name: string, f: () => unknown) => { if (process.env.KROMA_SANS_RESSOURCES && /^(soundfont |LUT du coffre|manifestes : |bruitages 24)/.test(name)) { console.log(`SAUTÉ [${name}] : demande les sons ou les modèles d'IA, absents ici`); return; } const t = Date.now(); try { const r = await f(); console.log(`PASS [${name}] ${r ?? ''} (${Date.now() - t} ms)`); } catch (e) { failed++; console.log(`FAIL [${name}] ${(e as Error).message}`); } };
 const near = (a: number, b: number, e: number, m = '') => assert.ok(Math.abs(a - b) <= e, `${m} ${a} ≠ ${b} ±${e}`);
 const walk = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
 

@@ -4,7 +4,7 @@ if (typeof ImageData === 'undefined') (globalThis as any).ImageData = class { da
 import { inflate } from 'pako';
 let ok = 0, ko = 0; const only = process.argv[2]?.toLowerCase();
 const must = (c: unknown, m: string) => { if (!c) throw new Error(m); }, near = (a: number, b: number, e: number, m = '') => must(Math.abs(a - b) <= e, `${m} : ${a} au lieu de ${b}`), eq = (a: unknown, b: unknown, m = '') => must(JSON.stringify(a) === JSON.stringify(b), `${m} : ${JSON.stringify(a)} au lieu de ${JSON.stringify(b)}`), throws = (f: () => unknown, m: string) => { let t = false; try { f(); } catch { t = true; } must(t, m); };
-const test = async (n: string, f: () => unknown) => { if (only && !n.toLowerCase().includes(only)) return; const t = performance.now(); try { const r = await f(); ok++; console.log(`  ok  ${n} (${Math.round(performance.now() - t)} ms)${typeof r === 'string' ? ` : ${r}` : ''}`); } catch (e: any) { ko++; console.log(`  KO  ${n}\n      ${e.stack?.split('\n').slice(0, 4).join('\n      ')}`); } };
+const test = async (n: string, f: () => unknown) => { if (process.env.KROMA_SANS_RESSOURCES && /^Voix neuronales/.test(n)) { console.log(`SAUTÉ [${n}] : demande les sons ou les modèles d'IA, absents ici`); return; } if (only && !n.toLowerCase().includes(only)) return; const t = performance.now(); try { const r = await f(); ok++; console.log(`  ok  ${n} (${Math.round(performance.now() - t)} ms)${typeof r === 'string' ? ` : ${r}` : ''}`); } catch (e: any) { ko++; console.log(`  KO  ${n}\n      ${e.stack?.split('\n').slice(0, 4).join('\n      ')}`); } };
 const { mkImg, rng } = await import('../src/engine/img');
 
 // ── 1. Voxel et low-poly ──

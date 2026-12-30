@@ -9,7 +9,7 @@ jobs:
   verifier:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env: { ONNXRUNTIME_NODE_INSTALL: skip }
+    env: { ONNXRUNTIME_NODE_INSTALL: skip, KROMA_SANS_RESSOURCES: '1' }   # les gros fichiers ne sont pas dans le dépôt
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
